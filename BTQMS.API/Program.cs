@@ -1,0 +1,193 @@
+using BTQMS.API.Middleware;
+using BTQMS.Application.Services;
+using BTQMS.Domain.Interfaces;
+using BTQMS.Infrastructure.Data;
+using BTQMS.Infrastructure.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using Serilog;
+using System.Text;
+
+// ── Serilog bootstrap logger ──────────────────────────────────────────────────
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
+
+try
+{
+    var builder = WebApplication.CreateBuilder(args);
+
+    // ── Serilog ───────────────────────────────────────────────────────────────
+    builder.Host.UseSerilog((ctx, lc) => lc
+        .ReadFrom.Configuration(ctx.Configuration)
+        .WriteTo.Console()
+        .WriteTo.File("logs/bms-.log", rollingInterval: RollingInterval.Day));
+
+    // ── Database ──────────────────────────────────────────────────────────────
+    builder.Services.AddDbContext<BtqmsDbContext>(options =>
+        options.UseSqlServer(
+            builder.Configuration.GetConnectionString("BTQMS"),
+            sql =>
+            {
+                sql.EnableRetryOnFailure(maxRetryCount: 3);
+                sql.CommandTimeout(30);
+                sql.MigrationsAssembly("BTQMS.Infrastructure");
+            }));
+
+    // ── JWT Authentication ────────────────────────────────────────────────────
+    var jwtKey     = builder.Configuration["Jwt:Key"]
+        ?? throw new InvalidOperationException("JWT Key not configured.");
+    var jwtIssuer  = builder.Configuration["Jwt:Issuer"]  ?? "BTQMS";
+    var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "BTQMS";
+
+    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer           = true,
+                ValidateAudience         = true,
+                ValidateLifetime         = true,
+                ValidateIssuerSigningKey = true,
+                ValidIssuer              = jwtIssuer,
+                ValidAudience            = jwtAudience,
+                IssuerSigningKey         = new SymmetricSecurityKey(
+                    Encoding.UTF8.GetBytes(jwtKey)),
+                ClockSkew                = TimeSpan.FromMinutes(1)
+            };
+        });
+
+    builder.Services.AddAuthorization();
+
+    // ── Application Services ──────────────────────────────────────────────────
+    builder.Services.AddScoped<IUnitOfWork,          UnitOfWork>();
+    builder.Services.AddScoped<IPosService,          PosService>();
+    builder.Services.AddScoped<IGrnService,          GrnService>();
+    builder.Services.AddScoped<IReceiptNumberService,ReceiptNumberService>();
+    builder.Services.AddScoped<IZatcaService,        ZatcaService>();
+    builder.Services.AddScoped<IReceiptService,      ReceiptService>();
+    builder.Services.AddScoped<IAuthService,         AuthService>();
+
+    // ── CORS — allow React dev server ─────────────────────────────────────────
+    builder.Services.AddCors(opts => opts.AddPolicy("BtqmsCors", policy =>
+        policy.WithOrigins(
+                "http://localhost:3000",   // React dev server
+                "https://boutique.sa")     // Production domain
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials()));
+
+    // ── Rate limiting ─────────────────────────────────────────────────────────
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.AddFixedWindowLimiter("api", o =>
+        {
+            o.Window            = TimeSpan.FromMinutes(1);
+            o.PermitLimit       = 100;
+            o.QueueProcessingOrder = System.Threading.RateLimiting.QueueProcessingOrder.OldestFirst;
+            o.QueueLimit        = 10;
+        });
+        options.AddFixedWindowLimiter("login", o =>
+        {
+            o.Window            = TimeSpan.FromMinutes(1);
+            o.PermitLimit       = 10;
+            o.QueueLimit        = 0;
+        });
+    });
+
+    // ── Controllers + Swagger ─────────────────────────────────────────────────
+    builder.Services.AddControllers()
+        .AddJsonOptions(opts =>
+        {
+            opts.JsonSerializerOptions.PropertyNamingPolicy =
+                System.Text.Json.JsonNamingPolicy.CamelCase;
+        });
+
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen(c =>
+    {
+        c.SwaggerDoc("v1", new OpenApiInfo
+        {
+            Title       = "BTQMS API",
+            Version     = "v1",
+            Description = "Boutique Management System — REST API"
+        });
+        c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+        {
+            In          = ParameterLocation.Header,
+            Description = "Enter: Bearer {token}",
+            Name        = "Authorization",
+            Type        = SecuritySchemeType.ApiKey
+        });
+        c.AddSecurityRequirement(new OpenApiSecurityRequirement
+        {
+            {
+                new OpenApiSecurityScheme
+                {
+                    Reference = new OpenApiReference
+                    {
+                        Type = ReferenceType.SecurityScheme,
+                        Id   = "Bearer"
+                    }
+                },
+                Array.Empty<string>()
+            }
+        });
+    });
+
+    // ── Health checks ─────────────────────────────────────────────────────────
+    builder.Services.AddHealthChecks()
+        .AddDbContextCheck<BtqmsDbContext>("database");
+
+    // ─────────────────────────────────────────────────────────────────────────
+    var app = builder.Build();
+
+    // ── Auto-migrate on startup (dev/staging only) ────────────────────────────
+    if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BtqmsDbContext>();
+        await db.Database.MigrateAsync();
+        Log.Information("Database migrations applied.");
+    }
+
+    // ── Middleware pipeline ───────────────────────────────────────────────────
+    app.UseSerilogRequestLogging();
+
+    if (app.Environment.IsDevelopment())
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI(c =>
+        {
+            c.SwaggerEndpoint("/swagger/v1/swagger.json", "BTQMS API v1");
+            c.RoutePrefix = "swagger";
+        });
+    }
+
+    app.UseHttpsRedirection();
+    app.UseCors("BtqmsCors");
+    app.UseRateLimiter();
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    // Global exception handler
+    app.UseMiddleware<ExceptionMiddleware>();
+
+    app.MapControllers();
+    app.MapHealthChecks("/health");
+
+    Log.Information("BTQMS API starting on {Environment}", app.Environment.EnvironmentName);
+    await app.RunAsync();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "BTQMS API failed to start.");
+    throw;
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
+}

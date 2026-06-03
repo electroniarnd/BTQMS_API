@@ -1,0 +1,418 @@
+using BTQMS.Application.DTOs;
+using BTQMS.Application.Services;
+using BTQMS.Domain.Entities;
+using BTQMS.Domain.Exceptions;
+using BTQMS.Domain.Interfaces;
+using BTQMS.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+
+namespace BTQMS.Infrastructure.Services;
+
+// ── Auth Service ──────────────────────────────────────────────────────────────
+public interface IAuthService
+{
+    Task<LoginResponse>  LoginAsync(LoginRequest req, CancellationToken ct = default);
+    Task<LoginResponse>  RefreshAsync(string refreshToken, CancellationToken ct = default);
+    Task                 LogoutAsync(int userId, CancellationToken ct = default);
+}
+
+public class AuthService : IAuthService
+{
+    private readonly BtqmsDbContext    _db;
+    private readonly IConfiguration  _config;
+
+    public AuthService(BtqmsDbContext db, IConfiguration config)
+    {
+        _db     = db;
+        _config = config;
+    }
+
+    public async Task<LoginResponse> LoginAsync(LoginRequest req,
+        CancellationToken ct = default)
+    {
+        var user = await _db.Users
+            .FirstOrDefaultAsync(u => u.Email == req.Email && u.IsActive, ct)
+            ?? throw new DomainException("Invalid credentials.", "INVALID_CREDENTIALS");
+
+        if (user.IsLockedOut)
+            throw new DomainException(
+                "Account locked — too many failed attempts. Try again in 15 minutes.",
+                "ACCOUNT_LOCKED");
+
+        // Verify password (BCrypt)
+        if (!BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
+        {
+            user.RecordFailedLogin();
+            _db.Users.Update(user);
+            await _db.SaveChangesAsync(ct);
+            throw new DomainException("Invalid credentials.", "INVALID_CREDENTIALS");
+        }
+
+        user.RecordLogin();
+        _db.Users.Update(user);
+        await _db.SaveChangesAsync(ct);
+
+        var token = GenerateAccessToken(user);
+        return new LoginResponse(token, 900,
+            new UserDto(user.UserId, user.FullName, user.FullNameAr,
+                        user.Email, user.Role.ToString(), user.BranchId));
+    }
+
+    public Task<LoginResponse> RefreshAsync(string refreshToken,
+        CancellationToken ct = default)
+    {
+        // TODO: Implement refresh token store (Redis or DB table)
+        throw new NotImplementedException("Refresh token not yet implemented.");
+    }
+
+    public Task LogoutAsync(int userId, CancellationToken ct = default)
+    {
+        // TODO: Invalidate refresh token
+        return Task.CompletedTask;
+    }
+
+    private string GenerateAccessToken(User user)
+    {
+        var key       = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
+        var creds     = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        var expiryMin = int.TryParse(
+            _config["Jwt:AccessTokenExpiryMinutes"], out var m) ? m : 15;
+
+        var claims = new[]
+        {
+            new Claim("sub",      user.UserId.ToString()),
+            new Claim("email",    user.Email),
+            new Claim("name",     user.FullName),
+            new Claim("role",     user.Role.ToString()),
+            new Claim("branchId", user.BranchId.ToString()),
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+        };
+
+        var token = new JwtSecurityToken(
+            issuer:             _config["Jwt:Issuer"],
+            audience:           _config["Jwt:Audience"],
+            claims:             claims,
+            expires:            DateTime.UtcNow.AddMinutes(expiryMin),
+            signingCredentials: creds);
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+}
+
+// ── ZATCA QR Service ──────────────────────────────────────────────────────────
+// Implements ZATCA Phase 1 TLV Base64 encoding
+// Spec: https://zatca.gov.sa/en/E-Invoicing/Introduction/Guidelines
+public class ZatcaService : IZatcaService
+{
+    public string GenerateQrCode(string sellerName, string vatNumber,
+        DateTime invoiceDate, decimal total, decimal vatAmount)
+    {
+        // TLV: Tag | Length | Value
+        var tlv = new List<byte[]>
+        {
+            EncodeTlv(1, Encoding.UTF8.GetBytes(sellerName)),
+            EncodeTlv(2, Encoding.UTF8.GetBytes(vatNumber)),
+            EncodeTlv(3, Encoding.UTF8.GetBytes(invoiceDate.ToString("yyyy-MM-ddTHH:mm:ssZ"))),
+            EncodeTlv(4, Encoding.UTF8.GetBytes(total.ToString("F2"))),
+            EncodeTlv(5, Encoding.UTF8.GetBytes(vatAmount.ToString("F2"))),
+        };
+
+        var combined = tlv.SelectMany(b => b).ToArray();
+        return Convert.ToBase64String(combined);
+    }
+
+    private static byte[] EncodeTlv(byte tag, byte[] value)
+    {
+        var result = new byte[2 + value.Length];
+        result[0] = tag;
+        result[1] = (byte)value.Length;
+        Buffer.BlockCopy(value, 0, result, 2, value.Length);
+        return result;
+    }
+}
+
+// ── Receipt PDF Service (stub — implement with QuestPDF) ──────────────────────
+public class ReceiptService : IReceiptService
+{
+    private readonly IConfiguration _config;
+
+    public ReceiptService(IConfiguration config) => _config = config;
+
+    public Task<string> GenerateAsync(Transaction txn,
+        string zatcaQr, CancellationToken ct = default)
+    {
+        // TODO: Implement with QuestPDF
+        // 1. Build receipt document (80mm thermal or A4 PDF)
+        // 2. Upload to Azure Blob Storage
+        // 3. Return public URL
+        var url = $"https://receipts.boutique.sa/{txn.ReceiptNumber}.pdf";
+        return Task.FromResult(url);
+    }
+
+    public Task SendEmailAsync(string receiptNumber, string toEmail,
+        CancellationToken ct = default)
+    {
+        // TODO: Implement with Azure Communication Services
+        return Task.CompletedTask;
+    }
+}
+
+// ── Unit of Work ──────────────────────────────────────────────────────────────
+//namespace BTQMS.Infrastructure.Repositories;
+
+public class UnitOfWork : IUnitOfWork
+{
+    private readonly BtqmsDbContext _db;
+    private IDbContextTransaction? _transaction;
+
+    public UnitOfWork(BtqmsDbContext db) => _db = db;
+
+    // Lazy-loaded repositories
+    private IProductRepository?        _products;
+    private IProductVariantRepository? _variants;
+    private IStockRepository?          _stock;
+    private ITransactionRepository?    _transactions;
+    private ICustomerRepository?       _customers;
+    private ISupplierRepository?       _suppliers;
+    private IPurchaseOrderRepository?  _purchaseOrders;
+    private IGRNRepository?            _grns;
+    private IUserRepository?           _users;
+    private IAuditLogRepository?       _auditLog;
+
+    public IProductRepository        Products       => _products       ??= new ProductRepository(_db);
+    public IProductVariantRepository Variants       => _variants       ??= new ProductVariantRepository(_db);
+    public IStockRepository          Stock          => _stock          ??= new StockRepository(_db);
+    public ITransactionRepository    Transactions   => _transactions   ??= new TransactionRepository(_db);
+    public ICustomerRepository       Customers      => _customers      ??= new CustomerRepository(_db);
+    public ISupplierRepository       Suppliers      => _suppliers      ??= new SupplierRepository(_db);
+    public IPurchaseOrderRepository  PurchaseOrders => _purchaseOrders ??= new PurchaseOrderRepository(_db);
+    public IGRNRepository            GRNs           => _grns           ??= new GRNRepository(_db);
+    public IUserRepository           Users          => _users          ??= new UserRepository(_db);
+    public IAuditLogRepository       AuditLog       => _auditLog       ??= new AuditLogRepository(_db);
+
+    public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
+        _db.SaveChangesAsync(ct);
+
+    public async Task BeginTransactionAsync() =>
+        _transaction = await _db.Database.BeginTransactionAsync();
+
+    public async Task CommitAsync()
+    {
+        if (_transaction != null)
+        {
+            await _transaction.CommitAsync();
+            await _transaction.DisposeAsync();
+            _transaction = null;
+        }
+    }
+
+    public async Task RollbackAsync()
+    {
+        if (_transaction != null)
+        {
+            await _transaction.RollbackAsync();
+            await _transaction.DisposeAsync();
+            _transaction = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        _transaction?.Dispose();
+        _db.Dispose();
+    }
+}
+
+// ── Generic Repository base ───────────────────────────────────────────────────
+public abstract class Repository<T> : BTQMS.Domain.Interfaces.IRepository<T> where T : class
+{
+    protected readonly BtqmsDbContext _db;
+    protected Repository(BtqmsDbContext db) => _db = db;
+
+    public virtual async Task<T?> GetByIdAsync(int id, CancellationToken ct = default) =>
+        await _db.Set<T>().FindAsync(new object[] { id }, ct);
+
+    public virtual async Task<IEnumerable<T>> GetAllAsync(CancellationToken ct = default) =>
+        await _db.Set<T>().ToListAsync(ct);
+
+    public virtual async Task AddAsync(T entity, CancellationToken ct = default) =>
+        await _db.Set<T>().AddAsync(entity, ct);
+
+    public virtual void Update(T entity) => _db.Set<T>().Update(entity);
+    public virtual void Remove(T entity) => _db.Set<T>().Remove(entity);
+}
+
+// ── Concrete repositories (stub implementations) ──────────────────────────────
+//using BTQMS.Domain.Entities;
+//using BTQMS.Domain.Interfaces;
+
+public class ProductRepository : Repository<Product>, IProductRepository
+{
+    public ProductRepository(BtqmsDbContext db) : base(db) { }
+
+    public async Task<Product?> GetWithVariantsAsync(int id, CancellationToken ct = default) =>
+        await _db.Products.Include(p => p.Variants)
+            .FirstOrDefaultAsync(p => p.ProductId == id, ct);
+
+    public async Task<IEnumerable<Product>> GetActiveByCategoryAsync(int catId,
+        CancellationToken ct = default) =>
+        await _db.Products.Where(p => p.CategoryId == catId && p.IsActive)
+            .ToListAsync(ct);
+
+    public async Task<bool> ExistsByNameAsync(string name, int? excludeId = null,
+        CancellationToken ct = default) =>
+        await _db.Products.AnyAsync(p =>
+            p.Name == name && (excludeId == null || p.ProductId != excludeId), ct);
+}
+
+public class ProductVariantRepository : Repository<ProductVariant>, IProductVariantRepository
+{
+    public ProductVariantRepository(BtqmsDbContext db) : base(db) { }
+
+    public async Task<ProductVariant?> GetByBarcodeAsync(string barcode,
+        CancellationToken ct = default) =>
+        await _db.ProductVariants.Include(v => v.Stock)
+            .FirstOrDefaultAsync(v => v.Barcode == barcode && v.IsActive, ct);
+
+    public async Task<ProductVariant?> GetWithStockAsync(int variantId, int branchId,
+        CancellationToken ct = default) =>
+        await _db.ProductVariants
+            .Include(v => v.Stock)
+            .FirstOrDefaultAsync(v => v.VariantId == variantId, ct);
+
+    public async Task<IEnumerable<ProductVariant>> GetLowStockAsync(int branchId,
+        CancellationToken ct = default) =>
+        await _db.ProductVariants
+            .Include(v => v.Stock)
+            .Where(v => v.IsActive && v.Stock != null &&
+                        v.Stock.BranchId == branchId &&
+                        v.Stock.QtyOnHand <= v.ReorderLevel)
+            .ToListAsync(ct);
+
+    public async Task<bool> BarcodeExistsAsync(string barcode, int? excludeId = null,
+        CancellationToken ct = default) =>
+        await _db.ProductVariants.AnyAsync(v =>
+            v.Barcode == barcode &&
+            (excludeId == null || v.VariantId != excludeId), ct);
+}
+
+public class StockRepository : IStockRepository
+{
+    private readonly BtqmsDbContext _db;
+    public StockRepository(BtqmsDbContext db) => _db = db;
+
+    public async Task<StockLevel?> GetAsync(int variantId, int branchId,
+        CancellationToken ct = default) =>
+        await _db.StockLevels.FindAsync(new object[] { variantId, branchId }, ct);
+
+    public async Task<IEnumerable<StockLevel>> GetByBranchAsync(int branchId,
+        CancellationToken ct = default) =>
+        await _db.StockLevels.Where(s => s.BranchId == branchId).ToListAsync(ct);
+
+    public async Task AddAsync(StockLevel stock, CancellationToken ct = default) =>
+        await _db.StockLevels.AddAsync(stock, ct);
+
+    public void Update(StockLevel stock) => _db.StockLevels.Update(stock);
+
+    public async Task AddAdjustmentAsync(StockAdjustment adj, CancellationToken ct = default) =>
+        await _db.StockAdjustments.AddAsync(adj, ct);
+}
+
+public class TransactionRepository : Repository<Transaction>, ITransactionRepository
+{
+    public TransactionRepository(BtqmsDbContext db) : base(db) { }
+
+    public async Task<Transaction?> GetWithLinesAsync(int txnId, CancellationToken ct = default) =>
+        await _db.Transactions
+            .Include(t => t.Lines)
+            .Include(t => t.Payments)
+            .FirstOrDefaultAsync(t => t.TxnId == txnId, ct);
+
+    public async Task<Transaction?> GetByReceiptNumberAsync(string receiptNumber,
+        CancellationToken ct = default) =>
+        await _db.Transactions
+            .Include(t => t.Lines).Include(t => t.Payments)
+            .FirstOrDefaultAsync(t => t.ReceiptNumber == receiptNumber, ct);
+
+    public async Task<int> CountByDateAsync(int branchId, DateTime date,
+        CancellationToken ct = default) =>
+        await _db.Transactions.CountAsync(t =>
+            t.BranchId == branchId &&
+            t.CreatedAt.Date == date.Date, ct);
+
+    public async Task<IEnumerable<Transaction>> GetByDateRangeAsync(int branchId,
+        DateTime from, DateTime to, CancellationToken ct = default) =>
+        await _db.Transactions
+            .Where(t => t.BranchId == branchId &&
+                        t.CreatedAt >= from && t.CreatedAt <= to)
+            .OrderByDescending(t => t.CreatedAt)
+            .ToListAsync(ct);
+}
+
+public class CustomerRepository : Repository<Customer>, ICustomerRepository
+{
+    public CustomerRepository(BtqmsDbContext db) : base(db) { }
+
+    public async Task<Customer?> GetByPhoneAsync(string phone, CancellationToken ct = default) =>
+        await _db.Customers.FirstOrDefaultAsync(c => c.Phone == phone, ct);
+}
+
+public class SupplierRepository      : Repository<Supplier>,      ISupplierRepository      { public SupplierRepository(BtqmsDbContext db)      : base(db) { } }
+public class UserRepository          : Repository<User>,           IUserRepository
+{
+    public UserRepository(BtqmsDbContext db) : base(db) { }
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) =>
+        await _db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+}
+
+public class PurchaseOrderRepository : Repository<PurchaseOrder>, IPurchaseOrderRepository
+{
+    public PurchaseOrderRepository(BtqmsDbContext db) : base(db) { }
+
+    public async Task<PurchaseOrder?> GetWithLinesAsync(int poId, CancellationToken ct = default) =>
+        await _db.PurchaseOrders.Include(p => p.Lines)
+            .FirstOrDefaultAsync(p => p.POId == poId, ct);
+
+    public async Task<string> GeneratePONumberAsync(CancellationToken ct = default)
+    {
+        var count = await _db.PurchaseOrders.CountAsync(ct);
+        return $"PO-{DateTime.UtcNow.Year}-{(count + 1):D3}";
+    }
+}
+
+public class GRNRepository : Repository<GRN>, IGRNRepository
+{
+    public GRNRepository(BtqmsDbContext db) : base(db) { }
+
+    public async Task<GRN?> GetWithLinesAsync(int grnId, CancellationToken ct = default) =>
+        await _db.GRNs.Include(g => g.Lines)
+            .FirstOrDefaultAsync(g => g.GRNId == grnId, ct);
+
+    public async Task<string> GenerateGRNNumberAsync(CancellationToken ct = default)
+    {
+        var count = await _db.GRNs.CountAsync(g =>
+            g.CreatedAt.Date == DateTime.UtcNow.Date, ct);
+        return $"GRN-{DateTime.UtcNow:yyyyMMdd}-{(count + 1):D3}";
+    }
+}
+
+public class AuditLogRepository : IAuditLogRepository
+{
+    private readonly BtqmsDbContext _db;
+    public AuditLogRepository(BtqmsDbContext db) => _db = db;
+
+    public async Task LogAsync(AuditLog entry, CancellationToken ct = default) =>
+        await _db.AuditLogs.AddAsync(entry, ct);
+
+    public async Task<IEnumerable<AuditLog>> GetRecentAsync(int take = 50,
+        CancellationToken ct = default) =>
+        await _db.AuditLogs.OrderByDescending(l => l.CreatedAt)
+            .Take(take).ToListAsync(ct);
+}
