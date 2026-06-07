@@ -145,7 +145,7 @@ public class ReceiptService : IReceiptService
 
     public ReceiptService(IConfiguration config) => _config = config;
 
-    public Task<string> GenerateAsync(Transaction txn,
+    public Task<string> GenerateAsync(BTQMS.Domain.Entities.Transaction txn,
         string zatcaQr, CancellationToken ct = default)
     {
         // TODO: Implement with QuestPDF
@@ -270,6 +270,20 @@ public class ProductRepository : Repository<Product>, IProductRepository
         CancellationToken ct = default) =>
         await _db.Products.AnyAsync(p =>
             p.Name == name && (excludeId == null || p.ProductId != excludeId), ct);
+
+    public async Task<IEnumerable<Category>> GetCategoriesAsync(
+        CancellationToken ct = default) =>
+        await _db.Categories
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.SortOrder)
+            .ToListAsync(ct);
+
+    public async Task<IEnumerable<Size>> GetSizesAsync(
+        CancellationToken ct = default) =>
+        await _db.Sizes
+            .Where(s => s.IsActive)
+            .OrderBy(s => s.SortOrder)
+            .ToListAsync(ct);
 }
 
 public class ProductVariantRepository : Repository<ProductVariant>, IProductVariantRepository

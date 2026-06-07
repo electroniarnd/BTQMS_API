@@ -1,5 +1,4 @@
 using BTQMS.Domain.Entities;
-using BTQMS.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -15,6 +14,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.Property(p => p.NameAr).HasMaxLength(120);
         b.Property(p => p.Brand).HasMaxLength(60);
         b.Property(p => p.Description).HasMaxLength(2000);
+        b.Property(p => p.DescriptionAr).HasMaxLength(2000);
         b.Property(p => p.Season).HasMaxLength(50);
         b.Property(p => p.Tags).HasMaxLength(500);
         b.HasOne(p => p.Category).WithMany()
@@ -130,6 +130,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         b.ToTable("Users");
         b.HasKey(u => u.UserId);
         b.Property(u => u.FullName).HasMaxLength(100).IsRequired();
+        b.Property(u => u.FullNameAr).HasMaxLength(100);
         b.Property(u => u.Email).HasMaxLength(100).IsRequired();
         b.Property(u => u.PasswordHash).HasMaxLength(256).IsRequired();
         b.Property(u => u.Role).HasConversion<string>().HasMaxLength(20);
@@ -167,6 +168,28 @@ public class GRNConfiguration : IEntityTypeConfiguration<GRN>
     }
 }
 
+public class CategoryConfiguration : IEntityTypeConfiguration<Category>
+{
+    public void Configure(EntityTypeBuilder<Category> b)
+    {
+        b.ToTable("Categories");
+        b.HasKey(c => c.CategoryId);
+        b.Property(c => c.Name).HasMaxLength(60).IsRequired();
+        b.Property(c => c.NameAr).HasMaxLength(60);
+    }
+}
+
+public class SizeConfiguration : IEntityTypeConfiguration<Size>
+{
+    public void Configure(EntityTypeBuilder<Size> b)
+    {
+        b.ToTable("Sizes");
+        b.HasKey(s => s.SizeId);
+        b.Property(s => s.Label).HasMaxLength(20).IsRequired();
+        b.Property(s => s.ScaleName).HasMaxLength(40);
+    }
+}
+
 public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
 {
     public void Configure(EntityTypeBuilder<AuditLog> b)
@@ -181,6 +204,5 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         b.Property(a => a.UserAgent).HasMaxLength(300);
         b.HasIndex(a => a.CreatedAt);
         b.HasIndex(a => new { a.EntityType, a.EntityId });
-        // No FK on UserId — intentional for immutable audit trail
     }
 }

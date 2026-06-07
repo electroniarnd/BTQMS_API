@@ -20,21 +20,16 @@ public record RefreshTokenRequest(string RefreshToken);
 public record UserDto(int UserId, string FullName, string FullNameAr,
     string Email, string Role, int BranchId);
 
-// ── Product DTOs ──────────────────────────────────────────────────────────────
+// ── Product DTOs (Sprint 0 simple versions — replaced by Sprint 1 versions in ProductDtos.cs) ──
+// ProductDto kept for any legacy references
 public record ProductDto(int ProductId, string Name, string NameAr,
     string Category, string Brand, bool IsActive, int VariantCount);
 
+// VariantDto kept for any legacy references
 public record VariantDto(int VariantId, int ProductId, string ProductName,
     string Color, string ColorAr, string? ColorHex, string Size,
     string Barcode, decimal SellingPrice, decimal? MaxDiscountPct,
     int ReorderLevel, int QtyAvailable, bool IsActive);
-
-public record CreateProductRequest(string Name, string NameAr, int CategoryId,
-    string Brand, string? Description, string? Season);
-
-public record CreateVariantRequest(int ProductId, string Color, string ColorAr,
-    string? ColorHex, int SizeId, string? Barcode, decimal CostPrice,
-    decimal SellingPrice, decimal? MaxDiscountPct, int ReorderLevel);
 
 // ── POS / Transaction DTOs ────────────────────────────────────────────────────
 public record CartLineRequest(int VariantId, int Qty, decimal DiscountPct);
@@ -94,3 +89,6 @@ public record CustomerDto(int CustomerId, string FullName, string Phone,
     string? Email, int LoyaltyPoints, decimal TotalSpend);
 
 public record CreateCustomerRequest(string FullName, string Phone, string? Email);
+
+// ── Void transaction ──────────────────────────────────────────────────────────
+public record VoidTransactionRequest(string Reason);

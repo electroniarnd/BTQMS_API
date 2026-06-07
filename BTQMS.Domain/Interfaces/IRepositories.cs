@@ -1,4 +1,5 @@
 using BTQMS.Domain.Entities;
+using System.Threading.Tasks;
 
 namespace BTQMS.Domain.Interfaces;
 
@@ -34,6 +35,8 @@ public interface IRepository<T> where T : class
 // ── Product repositories ──────────────────────────────────────────────────────
 public interface IProductRepository : IRepository<Product>
 {
+    Task<IEnumerable<Category>> GetCategoriesAsync(CancellationToken ct = default);
+    Task<IEnumerable<Size>> GetSizesAsync(CancellationToken ct = default);
     Task<Product?> GetWithVariantsAsync(int productId, CancellationToken ct = default);
     Task<IEnumerable<Product>> GetActiveByCategoryAsync(int categoryId, CancellationToken ct = default);
     Task<bool> ExistsByNameAsync(string name, int? excludeId = null, CancellationToken ct = default);

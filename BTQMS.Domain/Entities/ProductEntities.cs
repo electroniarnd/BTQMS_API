@@ -48,35 +48,64 @@ public class Size
 // ── Product ───────────────────────────────────────────────────────────────────
 public class Product : BaseEntity
 {
-    public int    ProductId    { get; private set; }
-    public string Name         { get; private set; } = "";
-    public string NameAr       { get; private set; } = "";
-    public int    CategoryId   { get; private set; }
-    public string Brand        { get; private set; } = "";
-    public string? Description { get; private set; }
-    public string? Season      { get; private set; }
-    public string? Tags        { get; private set; }
-    public bool   IsActive     { get; private set; } = true;
-    public bool   IsDeleted    { get; private set; } = false;
+    public int     ProductId      { get; private set; }
+    public string  Name           { get; private set; } = "";
+    public string  NameAr         { get; private set; } = "";
+    public int     CategoryId     { get; private set; }
+    public string  Brand          { get; private set; } = "";
+    public string? Description    { get; private set; }
+    public string? DescriptionAr  { get; private set; }
+    public string? Season         { get; private set; }
+    public string? Tags           { get; private set; }
+    public bool    IsActive       { get; private set; } = true;
+    public bool    IsDeleted      { get; private set; } = false;
 
     // Navigation
     public Category?  Category { get; private set; }
     private readonly List<ProductVariant> _variants = new();
     public IReadOnlyCollection<ProductVariant> Variants => _variants.AsReadOnly();
 
-    public static Product Create(string name, string nameAr, int categoryId,
-                                  string brand, int createdBy) =>
+    public static Product Create(
+        string  name,
+        string  nameAr,
+        int     categoryId,
+        string  brand,
+        int     createdBy,
+        string? description   = null,
+        string? descriptionAr = null,
+        string? season        = null,
+        string? tags          = null) =>
         new()
         {
-            Name = name, NameAr = nameAr, CategoryId = categoryId,
-            Brand = brand, CreatedBy = createdBy, UpdatedBy = createdBy
+            Name          = name,
+            NameAr        = nameAr,
+            CategoryId    = categoryId,
+            Brand         = brand,
+            CreatedBy     = createdBy,
+            UpdatedBy     = createdBy,
+            Description   = description,
+            DescriptionAr = descriptionAr,
+            Season        = season,
+            Tags          = tags
         };
 
-    public void Update(string name, string nameAr, string brand,
-                       string? description, string? season, int userId)
+    public void Update(
+        string  name,
+        string  nameAr,
+        string  brand,
+        string? description,
+        string? descriptionAr,
+        string? season,
+        string? tags,
+        int     userId)
     {
-        Name = name; NameAr = nameAr; Brand = brand;
-        Description = description; Season = season;
+        Name          = name;
+        NameAr        = nameAr;
+        Brand         = brand;
+        Description   = description;
+        DescriptionAr = descriptionAr;
+        Season        = season;
+        Tags          = tags;
         Touch(userId);
     }
 
@@ -106,19 +135,34 @@ public class ProductVariant : BaseEntity
     public Size?       Size    { get; private set; }
     public StockLevel? Stock   { get; private set; }
 
-    public static ProductVariant Create(int productId, string color, string colorAr,
-        string? colorHex, int sizeId, string barcode, decimal costPrice,
-        decimal sellingPrice, int? maxDiscountPct, int reorderLevel, int createdBy) =>
+    public static ProductVariant Create(
+        int      productId,
+        string   color,
+        string   colorAr,
+        string?  colorHex,
+        int      sizeId,
+        string   barcode,
+        decimal  costPrice,
+        decimal  sellingPrice,
+        int?     maxDiscountPct,
+        int      reorderLevel,
+        int      createdBy) =>
         new()
         {
-            ProductId = productId, Color = color, ColorAr = colorAr,
-            ColorHex = colorHex, SizeId = sizeId, Barcode = barcode,
-            CostPrice = costPrice, SellingPrice = sellingPrice,
-            MaxDiscountPct = maxDiscountPct, ReorderLevel = reorderLevel,
-            CreatedBy = createdBy, UpdatedBy = createdBy
+            ProductId      = productId,
+            Color          = color,
+            ColorAr        = colorAr,
+            ColorHex       = colorHex,
+            SizeId         = sizeId,
+            Barcode        = barcode,
+            CostPrice      = costPrice,
+            SellingPrice   = sellingPrice,
+            MaxDiscountPct = maxDiscountPct,
+            ReorderLevel   = reorderLevel,
+            CreatedBy      = createdBy,
+            UpdatedBy      = createdBy
         };
 
-    /// <summary>Calculate effective price after discount, respecting variant cap and role cap.</summary>
     public decimal GetEffectivePrice(decimal discountPct)
     {
         var cap = MaxDiscountPct ?? 100m;
@@ -126,9 +170,8 @@ public class ProductVariant : BaseEntity
         return Math.Round(SellingPrice * (1 - effective / 100m), 2);
     }
 
-    /// <summary>Extract VAT from a VAT-inclusive price (Saudi 15%).</summary>
-    public static decimal ExtractVAT(decimal inclPrice) =>
-        Math.Round(inclPrice / 1.15m * 0.15m, 2);
+    public static decimal ExtractVAT(decimal priceInclVat) =>
+        Math.Round(priceInclVat / 1.15m * 0.15m, 2);
 
     public void UpdateCostPrice(decimal newCost, int userId)
     {
@@ -183,7 +226,8 @@ public class StockLevel
 
     public void Reserve(int qty)
     {
-        if (qty > QtyAvailable) throw new InsufficientStockException(VariantId, qty, QtyAvailable);
+        if (qty > QtyAvailable)
+            throw new InsufficientStockException(VariantId, qty, QtyAvailable);
         QtyReserved += qty;
         LastUpdated  = DateTime.UtcNow;
     }

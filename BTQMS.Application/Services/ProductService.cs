@@ -1,0 +1,367 @@
+using BTQMS.Application.DTOs;
+using BTQMS.Domain.Entities;
+using BTQMS.Domain.Exceptions;
+using BTQMS.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
+
+namespace BTQMS.Application.Services;
+
+// ── Product Service Interface ─────────────────────────────────────────────────
+public interface IProductService
+{
+    Task<PagedResult<ProductListDto>>  GetAllAsync(ProductQueryParams query, CancellationToken ct = default);
+    Task<ProductDetailDto>             GetByIdAsync(int productId, bool includeCost, CancellationToken ct = default);
+    Task<VariantDetailDto>             GetByBarcodeAsync(string barcode, int branchId, CancellationToken ct = default);
+    Task<ProductDetailDto>             CreateAsync(CreateProductRequest req, int userId, CancellationToken ct = default);
+    Task<ProductDetailDto>             UpdateAsync(int productId, UpdateProductRequest req, int userId, CancellationToken ct = default);
+    Task                               DeleteAsync(int productId, int userId, CancellationToken ct = default);
+    Task<VariantDetailDto>             CreateVariantAsync(CreateVariantRequest req, int userId, CancellationToken ct = default);
+    Task<VariantDetailDto>             UpdateVariantAsync(int variantId, UpdateVariantRequest req, int userId, CancellationToken ct = default);
+    Task                               DeactivateVariantAsync(int variantId, int userId, CancellationToken ct = default);
+    Task<List<CategoryDto>>            GetCategoriesAsync(CancellationToken ct = default);
+    Task<List<SizeDto>>                GetSizesAsync(CancellationToken ct = default);
+}
+
+// ── Product Service Implementation ───────────────────────────────────────────
+public class ProductService : IProductService
+{
+    private readonly IUnitOfWork             _uow;
+    private readonly IBarcodeService         _barcodeSvc;
+    private readonly ILogger<ProductService> _logger;
+
+    public ProductService(IUnitOfWork uow, IBarcodeService barcodeSvc,
+        ILogger<ProductService> logger)
+    {
+        _uow        = uow;
+        _barcodeSvc = barcodeSvc;
+        _logger     = logger;
+    }
+
+    // ── GET ALL (paged) ───────────────────────────────────────────────────────
+    public async Task<PagedResult<ProductListDto>> GetAllAsync(
+        ProductQueryParams query, CancellationToken ct = default)
+    {
+        var all = await _uow.Products.GetAllAsync(ct);
+
+        var filtered = all.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var s = query.Search.ToLower();
+            filtered = filtered.Where(p =>
+                p.Name.ToLower().Contains(s) ||
+                p.NameAr.Contains(s) ||
+                p.Brand.ToLower().Contains(s) ||
+                (p.Tags != null && p.Tags.ToLower().Contains(s)));
+        }
+        if (query.CategoryId.HasValue)
+            filtered = filtered.Where(p => p.CategoryId == query.CategoryId.Value);
+        if (!string.IsNullOrWhiteSpace(query.Brand))
+            filtered = filtered.Where(p => p.Brand.ToLower().Contains(query.Brand.ToLower()));
+        if (query.ActiveOnly == true)
+            filtered = filtered.Where(p => p.IsActive);
+
+        var total = filtered.Count();
+
+        var items = filtered
+            .OrderByDescending(p => p.CreatedAt)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .ToList();
+
+        var dtos = new List<ProductListDto>();
+        foreach (var p in items)
+        {
+            var product    = await _uow.Products.GetWithVariantsAsync(p.ProductId, ct);
+            var variants   = product?.Variants ?? new List<ProductVariant>().AsReadOnly();
+            var totalStock = 0;
+            foreach (var v in variants.Where(v => v.IsActive))
+            {
+                var stock = await _uow.Stock.GetAsync(v.VariantId, 1, ct);
+                totalStock += stock?.QtyAvailable ?? 0;
+            }
+            dtos.Add(MapToListDto(p, variants.Count, totalStock));
+        }
+
+        return new PagedResult<ProductListDto>(
+            dtos, total, query.Page, query.PageSize,
+            (int)Math.Ceiling((double)total / query.PageSize));
+    }
+
+    // ── GET BY ID ─────────────────────────────────────────────────────────────
+    public async Task<ProductDetailDto> GetByIdAsync(int productId, bool includeCost,
+        CancellationToken ct = default)
+    {
+        var product = await _uow.Products.GetWithVariantsAsync(productId, ct)
+            ?? throw new NotFoundException("Product", productId);
+        return await MapToDetailDtoAsync(product, includeCost, ct);
+    }
+
+    // ── GET BY BARCODE ────────────────────────────────────────────────────────
+    public async Task<VariantDetailDto> GetByBarcodeAsync(string barcode, int branchId,
+        CancellationToken ct = default)
+    {
+        var variant = await _uow.Variants.GetByBarcodeAsync(barcode, ct)
+            ?? throw new NotFoundException("ProductVariant", barcode);
+
+        if (!variant.IsActive)
+            throw new BusinessRuleException(
+                $"Variant '{barcode}' is not available for sale.", "VARIANT_INACTIVE");
+
+        var stock = await _uow.Stock.GetAsync(variant.VariantId, branchId, ct);
+        return MapToVariantDto(variant, stock, variant.Size?.Label ?? "", true);
+    }
+
+    // ── CREATE PRODUCT ────────────────────────────────────────────────────────
+    public async Task<ProductDetailDto> CreateAsync(CreateProductRequest req,
+        int userId, CancellationToken ct = default)
+    {
+        // Validate category exists
+        var categories = await GetCategoriesAsync(ct);
+        if (!categories.Any(c => c.CategoryId == req.CategoryId))
+            throw new NotFoundException("Category", req.CategoryId);
+
+        // Check duplicate name
+        var exists = await _uow.Products.ExistsByNameAsync(req.Name, null, ct);
+        if (exists)
+            throw new BusinessRuleException(
+                $"A product named '{req.Name}' already exists.",
+                "DUPLICATE_PRODUCT_NAME");
+
+        var product = Product.Create(
+            req.Name,
+            req.NameAr ?? "",
+            req.CategoryId,
+            req.Brand ?? "",
+            userId,
+            req.Description,
+            req.DescriptionAr,
+            req.Season,
+            req.Tags);
+
+        await _uow.Products.AddAsync(product, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        await _uow.AuditLog.LogAsync(AuditLog.Create(
+            "Product.Create", "Product", product.ProductId.ToString(),
+            userId, null, null, $"Name: {req.Name}"), ct);
+        await _uow.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Product {Name} created by user {UserId}", req.Name, userId);
+        return await MapToDetailDtoAsync(product, true, ct);
+    }
+
+    // ── UPDATE PRODUCT ────────────────────────────────────────────────────────
+    public async Task<ProductDetailDto> UpdateAsync(int productId,
+        UpdateProductRequest req, int userId, CancellationToken ct = default)
+    {
+        var product = await _uow.Products.GetWithVariantsAsync(productId, ct)
+            ?? throw new NotFoundException("Product", productId);
+
+        var exists = await _uow.Products.ExistsByNameAsync(req.Name, productId, ct);
+        if (exists)
+            throw new BusinessRuleException(
+                $"Another product named '{req.Name}' already exists.",
+                "DUPLICATE_PRODUCT_NAME");
+
+        var oldValues = $"Name:{product.Name}, Active:{product.IsActive}";
+
+        product.Update(
+            req.Name,
+            req.NameAr ?? "",
+            req.Brand ?? "",
+            req.Description,
+            req.DescriptionAr,
+            req.Season,
+            req.Tags,
+            userId);
+
+        if (!req.IsActive) product.Deactivate(userId);
+
+        _uow.Products.Update(product);
+
+        await _uow.AuditLog.LogAsync(AuditLog.Create(
+            "Product.Update", "Product", productId.ToString(),
+            userId, null, oldValues,
+            $"Name:{req.Name}, Active:{req.IsActive}"), ct);
+
+        await _uow.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Product {Id} updated by user {UserId}", productId, userId);
+        return await MapToDetailDtoAsync(product, true, ct);
+    }
+
+    // ── SOFT DELETE ───────────────────────────────────────────────────────────
+    public async Task DeleteAsync(int productId, int userId, CancellationToken ct = default)
+    {
+        var product = await _uow.Products.GetByIdAsync(productId, ct)
+            ?? throw new NotFoundException("Product", productId);
+
+        product.SoftDelete(userId);
+        _uow.Products.Update(product);
+
+        await _uow.AuditLog.LogAsync(AuditLog.Create(
+            "Product.Delete", "Product", productId.ToString(), userId), ct);
+
+        await _uow.SaveChangesAsync(ct);
+        _logger.LogInformation("Product {Id} deleted by user {UserId}", productId, userId);
+    }
+
+    // ── CREATE VARIANT ────────────────────────────────────────────────────────
+    public async Task<VariantDetailDto> CreateVariantAsync(CreateVariantRequest req,
+        int userId, CancellationToken ct = default)
+    {
+        var product = await _uow.Products.GetByIdAsync(req.ProductId, ct)
+            ?? throw new NotFoundException("Product", req.ProductId);
+
+        string barcode;
+        if (!string.IsNullOrWhiteSpace(req.Barcode))
+        {
+            if (!_barcodeSvc.IsValidEan13(req.Barcode))
+                throw new BusinessRuleException(
+                    $"Barcode '{req.Barcode}' is not a valid EAN-13 barcode.",
+                    "INVALID_BARCODE");
+
+            var barcodeExists = await _uow.Variants.BarcodeExistsAsync(req.Barcode, null, ct);
+            if (barcodeExists)
+                throw new BusinessRuleException(
+                    $"Barcode '{req.Barcode}' is already assigned to another variant.",
+                    "DUPLICATE_BARCODE");
+
+            barcode = req.Barcode;
+        }
+        else
+        {
+            barcode = await _barcodeSvc.GenerateAsync(ct);
+        }
+
+        var variant = ProductVariant.Create(
+            req.ProductId, req.Color, req.ColorAr ?? "",
+            req.ColorHex, req.SizeId, barcode,
+            req.CostPrice, req.SellingPrice,
+            (int?)req.MaxDiscountPct, req.ReorderLevel, userId);
+
+        await _uow.Variants.AddAsync(variant, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        var stock = StockLevel.Create(variant.VariantId, 1);
+        await _uow.Stock.AddAsync(stock, ct);
+
+        await _uow.AuditLog.LogAsync(AuditLog.Create(
+            "Variant.Create", "ProductVariant", variant.VariantId.ToString(),
+            userId, null, null,
+            $"Product:{req.ProductId}, Barcode:{barcode}, Color:{req.Color}"), ct);
+
+        await _uow.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Variant {Barcode} created for product {ProductId} by user {UserId}",
+            barcode, req.ProductId, userId);
+
+        return MapToVariantDto(variant, stock, "", true);
+    }
+
+    // ── UPDATE VARIANT ────────────────────────────────────────────────────────
+    public async Task<VariantDetailDto> UpdateVariantAsync(int variantId,
+        UpdateVariantRequest req, int userId, CancellationToken ct = default)
+    {
+        var variant = await _uow.Variants.GetByIdAsync(variantId, ct)
+            ?? throw new NotFoundException("ProductVariant", variantId);
+
+        var oldCost = variant.CostPrice;
+        variant.UpdateCostPrice(req.CostPrice, userId);
+        if (!req.IsActive) variant.Deactivate(userId);
+
+        _uow.Variants.Update(variant);
+
+        await _uow.AuditLog.LogAsync(AuditLog.Create(
+            "Variant.Update", "ProductVariant", variantId.ToString(),
+            userId, null,
+            $"Cost:{oldCost}, Active:{variant.IsActive}",
+            $"Cost:{req.CostPrice}, Active:{req.IsActive}"), ct);
+
+        await _uow.SaveChangesAsync(ct);
+
+        var stock = await _uow.Stock.GetAsync(variantId, 1, ct);
+        return MapToVariantDto(variant, stock, "", true);
+    }
+
+    // ── DEACTIVATE VARIANT ────────────────────────────────────────────────────
+    public async Task DeactivateVariantAsync(int variantId, int userId,
+        CancellationToken ct = default)
+    {
+        var variant = await _uow.Variants.GetByIdAsync(variantId, ct)
+            ?? throw new NotFoundException("ProductVariant", variantId);
+
+        variant.Deactivate(userId);
+        _uow.Variants.Update(variant);
+
+        await _uow.AuditLog.LogAsync(AuditLog.Create(
+            "Variant.Deactivate", "ProductVariant", variantId.ToString(), userId), ct);
+
+        await _uow.SaveChangesAsync(ct);
+    }
+
+    // ── LOOKUPS ───────────────────────────────────────────────────────────────
+    public async Task<List<CategoryDto>> GetCategoriesAsync(CancellationToken ct = default)
+    {
+        var cats = await _uow.Products.GetCategoriesAsync(ct);
+        return cats.Select(c => new CategoryDto(
+            c.CategoryId, c.Name, c.NameAr, c.SortOrder))
+            .OrderBy(c => c.SortOrder).ToList();
+    }
+
+    public async Task<List<SizeDto>> GetSizesAsync(CancellationToken ct = default)
+    {
+        var sizes = await _uow.Products.GetSizesAsync(ct);
+        return sizes.Select(s => new SizeDto(
+            s.SizeId, s.Label, s.ScaleName, s.SortOrder))
+            .OrderBy(s => s.SortOrder).ToList();
+    }
+
+    // ── Mappers ───────────────────────────────────────────────────────────────
+    private static ProductListDto MapToListDto(Product p, int variantCount, int totalStock) =>
+        new(p.ProductId, p.Name, p.NameAr,
+            p.Category?.Name ?? "", p.Category?.NameAr ?? "",
+            p.Brand, p.Season, p.IsActive,
+            variantCount, totalStock, p.CreatedAt);
+
+    private async Task<ProductDetailDto> MapToDetailDtoAsync(Product product,
+        bool includeCost, CancellationToken ct)
+    {
+        var full = await _uow.Products.GetWithVariantsAsync(product.ProductId, ct)
+                   ?? product;
+
+        var variantDtos = new List<VariantDetailDto>();
+        foreach (var v in full.Variants)
+        {
+            var stock = await _uow.Stock.GetAsync(v.VariantId, 1, ct);
+            variantDtos.Add(MapToVariantDto(v, stock, v.Size?.Label ?? "", includeCost));
+        }
+
+        return new ProductDetailDto(
+            full.ProductId, full.Name, full.NameAr,
+            full.CategoryId, full.Category?.Name ?? "",
+            full.Brand, full.Description, full.DescriptionAr,
+            full.Season, full.Tags, full.IsActive, variantDtos);
+    }
+
+    private static VariantDetailDto MapToVariantDto(
+        ProductVariant v, StockLevel? stock, string sizeLabel, bool includeCost)
+    {
+        var qty    = stock?.QtyAvailable ?? 0;
+        var onHand = stock?.QtyOnHand    ?? 0;
+        var status = qty == 0 ? "Out" : qty <= v.ReorderLevel ? "Low" : "OK";
+
+        return new VariantDetailDto(
+            v.VariantId, v.ProductId,
+            v.Color, v.ColorAr, v.ColorHex,
+            sizeLabel, v.SizeId,
+            v.Barcode,
+            includeCost ? v.CostPrice : 0,
+            v.SellingPrice,
+            v.MaxDiscountPct,
+            v.ReorderLevel,
+            onHand, qty, status,
+            v.IsActive);
+    }
+}

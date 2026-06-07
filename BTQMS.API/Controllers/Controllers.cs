@@ -11,12 +11,31 @@ namespace BTQMS.API.Controllers;
 [Produces("application/json")]
 public abstract class BmsBaseController : ControllerBase
 {
-    protected int CurrentUserId =>
-        int.TryParse(User.FindFirst("sub")?.Value, out var id) ? id : 0;
+    // ASP.NET Core JWT middleware maps "sub" to ClaimTypes.NameIdentifier
+    // so we check both the original name and the mapped name
+    protected int CurrentUserId
+    {
+        get
+        {
+            var value = User.FindFirst("sub")?.Value
+                     ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            return int.TryParse(value, out var id) ? id : 0;
+        }
+    }
+
     protected string CurrentUserRole =>
-        User.FindFirst("role")?.Value ?? "";
-    protected int CurrentBranchId =>
-        int.TryParse(User.FindFirst("branchId")?.Value, out var id) ? id : 1;
+        User.FindFirst("role")?.Value
+     ?? User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value
+     ?? "";
+
+    protected int CurrentBranchId
+    {
+        get
+        {
+            var value = User.FindFirst("branchId")?.Value;
+            return int.TryParse(value, out var id) ? id : 1;
+        }
+    }
 }
 
 // ── Auth controller ───────────────────────────────────────────────────────────
@@ -53,6 +72,13 @@ public class AuthController : BmsBaseController
     {
         await _auth.LogoutAsync(CurrentUserId, ct);
         return Ok(ApiResponse<string>.Ok("Logged out."));
+    }
+    [HttpGet("generate-hash/{password}")]
+    [AllowAnonymous]
+    public IActionResult GenerateHash(string password)
+    {
+        var hash = BCrypt.Net.BCrypt.HashPassword(password, workFactor: 12);
+        return Ok(new { hash });
     }
 }
 
@@ -106,36 +132,6 @@ public class PosController : BmsBaseController
         await _pos.VoidTransactionAsync(txnId, req.Reason, CurrentUserId, ct);
         return Ok(ApiResponse<string>.Ok("Transaction voided."));
     }
-}
-
-public record VoidTransactionRequest(string Reason);
-
-// ── Products controller ───────────────────────────────────────────────────────
-[Route("api/products")]
-[Authorize]
-public class ProductsController : BmsBaseController
-{
-    // TODO: Inject IProductService
-    // Full CRUD: GET /list, GET /{id}, POST /, PUT /{id}, DELETE /{id}
-    // GET /variants, POST /variants, GET /by-barcode/{barcode}
-
-    [HttpGet("by-barcode/{barcode}")]
-    public IActionResult GetByBarcode(string barcode) =>
-        Ok();  // TODO: implement — returns VariantDto with stock level
-
-    [HttpGet]
-    public IActionResult GetAll() =>
-        Ok();  // TODO: implement
-
-    [HttpPost]
-    [Authorize(Roles = "Owner,Manager")]
-    public IActionResult Create([FromBody] CreateProductRequest req) =>
-        Ok();  // TODO: implement
-
-    [HttpPost("variants")]
-    [Authorize(Roles = "Owner,Manager")]
-    public IActionResult CreateVariant([FromBody] CreateVariantRequest req) =>
-        Ok();  // TODO: implement
 }
 
 // ── GRN controller ────────────────────────────────────────────────────────────

@@ -1,8 +1,11 @@
 using BTQMS.API.Middleware;
+using BTQMS.Application.DTOs;
 using BTQMS.Application.Services;
 using BTQMS.Domain.Interfaces;
 using BTQMS.Infrastructure.Data;
+using BTQMS.Infrastructure.Repositories;
 using BTQMS.Infrastructure.Services;
+using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +13,10 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
 using System.Text;
+using BTQMS.Application.Services;
+using BTQMS.Application.DTOs;
+using BTQMS.Infrastructure.Repositories;
+using FluentValidation;
 
 // ── Serilog bootstrap logger ──────────────────────────────────────────────────
 Log.Logger = new LoggerConfiguration()
@@ -38,6 +45,10 @@ try
             }));
 
     // ── JWT Authentication ────────────────────────────────────────────────────
+    // Prevent ASP.NET Core from remapping JWT claim names (e.g. "sub" → NameIdentifier)
+    Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler.DefaultInboundClaimTypeMap.Clear();
+    System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
+
     var jwtKey     = builder.Configuration["Jwt:Key"]
         ?? throw new InvalidOperationException("JWT Key not configured.");
     var jwtIssuer  = builder.Configuration["Jwt:Issuer"]  ?? "BTQMS";
@@ -56,7 +67,9 @@ try
                 ValidAudience            = jwtAudience,
                 IssuerSigningKey         = new SymmetricSecurityKey(
                     Encoding.UTF8.GetBytes(jwtKey)),
-                ClockSkew                = TimeSpan.FromMinutes(1)
+                ClockSkew                = TimeSpan.FromMinutes(1),
+                RoleClaimType = "role",   // ← ADD THIS LINE
+                NameClaimType = "sub",    // ← ADD THIS LINE
             };
         });
 
@@ -141,7 +154,16 @@ try
     // ── Health checks ─────────────────────────────────────────────────────────
     builder.Services.AddHealthChecks()
         .AddDbContextCheck<BtqmsDbContext>("database");
+    builder.Services.AddScoped<IProductService, ProductService>();
+    builder.Services.AddScoped<IBarcodeService, BarcodeService>();
 
+    // Replace stub repositories with V2 implementations
+    builder.Services.AddScoped<IProductRepository, ProductRepositoryV2>();
+    builder.Services.AddScoped<IProductVariantRepository, ProductVariantRepositoryV2>();
+
+    // FluentValidation
+    builder.Services.AddScoped<IValidator<CreateProductRequest>, CreateProductValidator>();
+    builder.Services.AddScoped<IValidator<CreateVariantRequest>, CreateVariantValidator>();
     // ─────────────────────────────────────────────────────────────────────────
     var app = builder.Build();
 
