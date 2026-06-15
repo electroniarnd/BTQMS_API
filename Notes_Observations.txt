@@ -1,0 +1,85 @@
+After 
+update product - descriptionAr not updated
+update variant - color not updated, cost price is copied in selling price
+supplier - post - Inactive on create
+PruchaseOrder - post - Not updated Notes, submitted date, created date
+
+//Create product
+{
+  "name": "Shirt",
+  "nameAr": "Shirt#",
+  "categoryId": 1,
+  "brand": "Local",
+  "description": "Shirt desc",
+  "descriptionAr": "Shirt desc#",
+  "season": "winter",
+  "tags": "shirts"
+}
+
+//Create product variant
+{
+  "productId": 7,
+  "color": "Black",
+  "colorAr": "Black#",
+  "colorHex": "#001020",
+  "sizeId": 1,
+  "barcode": "4006381333931",
+  "costPrice": 130.00,
+  "sellingPrice": 150.00,
+  "maxDiscountPct": 10,
+  "reorderLevel": 5
+}
+
+//update product variant id = 1
+{
+  "color": "Black",
+  "colorAr": "Black#",
+  "colorHex": "#FF1020",
+  "costPrice": 150,
+  "sellingPrice": 180,
+  "maxDiscountPct": 10,
+  "reorderLevel": 5,
+  "isActive": true
+}
+
+//Supplier
+{
+  "name": "Lulu",
+  "nameAr": "Lulu#",
+  "contactName": "Jhangir",
+  "phone": "050123",
+  "email": "lulu@email.com",
+  "address": "Alkhobar",
+  "paymentTermsDays": 30,
+  "notes": "Prime supplier"
+}
+
+//Purchase orders
+{
+  "supplierId": 1,
+  "branchId": 1,
+  "notes": "PO1",
+  "expectedDate": "2026-06-19",
+  "lines": [
+    {
+      "variantId": 2,
+      "orderedQty": 10,
+      "unitCost": 150
+    }
+  ]
+}
+
+//GRN
+{
+  "poId": 1,
+  "branchId": 1,
+  "notes": "PO112",
+  "lines": [
+    {
+      "variantId": 1,
+      "receivedQty": 5,
+      "unitCost": 150
+    }
+  ]
+}
+

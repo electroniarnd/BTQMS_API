@@ -164,7 +164,22 @@ try
     // FluentValidation
     builder.Services.AddScoped<IValidator<CreateProductRequest>, CreateProductValidator>();
     builder.Services.AddScoped<IValidator<CreateVariantRequest>, CreateVariantValidator>();
-    // ─────────────────────────────────────────────────────────────────────────
+
+    // Sprint 2 — Inventory Receiving
+    builder.Services.AddScoped<ISupplierService, SupplierService>();
+    builder.Services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+    builder.Services.AddScoped<IGRNService, GRNService>();
+
+    // Sprint 2 — Repository V2 replacements
+    builder.Services.AddScoped<ISupplierRepository, SupplierRepositoryV2>();
+    builder.Services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepositoryV2>();
+    builder.Services.AddScoped<IGRNRepository, GRNRepositoryV2>();
+
+    // Sprint 2 — Validators
+    builder.Services.AddScoped<IValidator<CreateSupplierRequest>, CreateSupplierValidator>();
+    builder.Services.AddScoped<IValidator<CreatePORequest>, CreatePOValidator>();
+    builder.Services.AddScoped<IValidator<CreateGRNRequest>, CreateGRNValidator>();
+
     var app = builder.Build();
 
     // ── Auto-migrate on startup (dev/staging only) ────────────────────────────
@@ -189,9 +204,9 @@ try
         });
     }
 
-    app.UseHttpsRedirection();
     app.UseCors("BtqmsCors");
-    app.UseRateLimiter();
+    app.UseHttpsRedirection();
+       app.UseRateLimiter();
     app.UseAuthentication();
     app.UseAuthorization();
 

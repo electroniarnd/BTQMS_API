@@ -1,9 +1,10 @@
 using BTQMS.Domain.Entities;
 using BTQMS.Domain.Interfaces;
 using BTQMS.Infrastructure.Data;
-using BTQMS.Infrastructure.Services;
 using BTQMS.Infrastructure.Repositories;
+using BTQMS.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 
 namespace BTQMS.Infrastructure.Repositories;
 
@@ -111,6 +112,15 @@ public class ProductRepositoryV2 : Repository<Product>, IProductRepository
                 p.Name.ToLower().Contains(search.ToLower()) ||
                 p.NameAr.Contains(search));
         return await query.CountAsync(ct);
+    }
+    public async Task<IEnumerable<Product>> GetAllAsync(CancellationToken ct = default, params Expression<Func<Product, object>>[] includes)
+    {
+        IQueryable<Product> query = _db.Set<Product>();
+
+        foreach (var include in includes)
+            query = query.Include(include);
+
+        return await query.ToListAsync(ct);
     }
 }
 

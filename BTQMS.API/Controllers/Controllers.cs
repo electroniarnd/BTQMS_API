@@ -133,7 +133,8 @@ public class PosController : BmsBaseController
         return Ok(ApiResponse<string>.Ok("Transaction voided."));
     }
 }
-
+/*
+ // Sprint 2
 // ── GRN controller ────────────────────────────────────────────────────────────
 [Route("api/grn")]
 [Authorize]
@@ -167,7 +168,7 @@ public class GrnController : BmsBaseController
         return Ok(ApiResponse<GRNDto>.Ok(result));
     }
 }
-
+*/
 // ── Stock controller ──────────────────────────────────────────────────────────
 [Route("api/stock")]
 [Authorize]

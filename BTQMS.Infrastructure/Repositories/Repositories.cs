@@ -4,6 +4,7 @@ using BTQMS.Domain.Entities;
 using BTQMS.Domain.Exceptions;
 using BTQMS.Domain.Interfaces;
 using BTQMS.Infrastructure.Data;
+using BTQMS.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
@@ -186,7 +187,7 @@ public class UnitOfWork : IUnitOfWork
     private IUserRepository?           _users;
     private IAuditLogRepository?       _auditLog;
 
-    public IProductRepository        Products       => _products       ??= new ProductRepository(_db);
+    public IProductRepository        Products       => _products       ??= new ProductRepositoryV2(_db);
     public IProductVariantRepository Variants       => _variants       ??= new ProductVariantRepository(_db);
     public IStockRepository          Stock          => _stock          ??= new StockRepository(_db);
     public ITransactionRepository    Transactions   => _transactions   ??= new TransactionRepository(_db);
@@ -378,7 +379,20 @@ public class CustomerRepository : Repository<Customer>, ICustomerRepository
         await _db.Customers.FirstOrDefaultAsync(c => c.Phone == phone, ct);
 }
 
-public class SupplierRepository      : Repository<Supplier>,      ISupplierRepository      { public SupplierRepository(BtqmsDbContext db)      : base(db) { } }
+public class SupplierRepository      : Repository<Supplier>,      ISupplierRepository      
+{ 
+    public SupplierRepository(BtqmsDbContext db)      : base(db) { }
+    public async Task<bool> ExistsByNameAsync(string name, int? excludeId,
+        CancellationToken ct = default) =>
+        await _db.Suppliers.AnyAsync(s =>
+            s.Name.ToLower() == name.ToLower() &&
+            (excludeId == null || s.SupplierId != excludeId), ct);
+
+    public async Task<int> CountBySupplierAsync(int supplierId,
+        CancellationToken ct = default) =>
+        await _db.PurchaseOrders.CountAsync(p => p.SupplierId == supplierId, ct);
+
+}
 public class UserRepository          : Repository<User>,           IUserRepository
 {
     public UserRepository(BtqmsDbContext db) : base(db) { }
@@ -399,6 +413,18 @@ public class PurchaseOrderRepository : Repository<PurchaseOrder>, IPurchaseOrder
         var count = await _db.PurchaseOrders.CountAsync(ct);
         return $"PO-{DateTime.UtcNow.Year}-{(count + 1):D3}";
     }
+    public async Task<IEnumerable<PurchaseOrder>> GetAllWithSupplierAsync(
+        CancellationToken ct = default) =>
+        await _db.PurchaseOrders
+            .Include(p => p.Supplier)
+            .Include(p => p.Lines)
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync(ct);
+
+    public async Task<int> CountBySupplierAsync(int supplierId,
+        CancellationToken ct = default) =>
+        await _db.PurchaseOrders.CountAsync(p => p.SupplierId == supplierId, ct);
+
 }
 
 public class GRNRepository : Repository<GRN>, IGRNRepository
@@ -415,6 +441,12 @@ public class GRNRepository : Repository<GRN>, IGRNRepository
             g.CreatedAt.Date == DateTime.UtcNow.Date, ct);
         return $"GRN-{DateTime.UtcNow:yyyyMMdd}-{(count + 1):D3}";
     }
+    public async Task<IEnumerable<GRN>> GetAllWithDetailsAsync(
+        CancellationToken ct = default) =>
+        await _db.GRNs
+            .Include(g => g.Lines)
+            .OrderByDescending(g => g.CreatedAt)
+            .ToListAsync(ct);
 }
 
 public class AuditLogRepository : IAuditLogRepository

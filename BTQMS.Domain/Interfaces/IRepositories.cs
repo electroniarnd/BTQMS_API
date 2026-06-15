@@ -76,16 +76,28 @@ public interface ICustomerRepository : IRepository<Customer>
 }
 
 // ── Supplier / PO / GRN ───────────────────────────────────────────────────────
-public interface ISupplierRepository      : IRepository<Supplier>      { }
+public interface ISupplierRepository      : IRepository<Supplier>
+{
+    // Sprint 2
+    Task<bool> ExistsByNameAsync(string name, int? excludeId, CancellationToken ct = default);
+    Task<int> CountBySupplierAsync(int supplierId, CancellationToken ct = default);
+
+}
 public interface IPurchaseOrderRepository : IRepository<PurchaseOrder>
 {
     Task<PurchaseOrder?> GetWithLinesAsync(int poId, CancellationToken ct = default);
     Task<string> GeneratePONumberAsync(CancellationToken ct = default);
+    // Sprint 2
+    Task<IEnumerable<PurchaseOrder>> GetAllWithSupplierAsync(CancellationToken ct = default);
+    Task<int> CountBySupplierAsync(int supplierId, CancellationToken ct = default);
+
 }
 public interface IGRNRepository : IRepository<GRN>
 {
     Task<GRN?> GetWithLinesAsync(int grnId, CancellationToken ct = default);
     Task<string> GenerateGRNNumberAsync(CancellationToken ct = default);
+    // Sprint 2
+    Task<IEnumerable<GRN>> GetAllWithDetailsAsync(CancellationToken ct = default);
 }
 
 // ── User repository ───────────────────────────────────────────────────────────

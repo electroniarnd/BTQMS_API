@@ -52,11 +52,13 @@ public record CompletedSaleDto(int TxnId, string ReceiptNumber,
     string ReceiptPdfUrl, string ZatcaQrCode, decimal Change);
 
 // ── GRN DTOs ──────────────────────────────────────────────────────────────────
+/*
+ // Sprint 2
 public record CreateGRNRequest(int? POId, int BranchId,
     List<GRNLineRequest> Lines, string? Notes);
 
 public record GRNLineRequest(int VariantId, int ReceivedQty, decimal UnitCost);
-
+*/
 public record GRNDto(int GRNId, string GRNNumber, string Status,
     int? POId, List<GRNLineDto> Lines, List<DiscrepancyDto> Discrepancies);
 

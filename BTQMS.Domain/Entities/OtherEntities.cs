@@ -19,6 +19,7 @@ public class Supplier
 
     public static Supplier Create(string name, string? contactName, string? phone, string? email) =>
         new() { Name = name, ContactName = contactName, Phone = phone, Email = email };
+    public string? Notes { get; private set; }
 }
 
 // ── PurchaseOrder ─────────────────────────────────────────────────────────────
