@@ -133,9 +133,10 @@ public class PosController : BmsBaseController
         return Ok(ApiResponse<string>.Ok("Transaction voided."));
     }
 }
-/*
+
  // Sprint 2
 // ── GRN controller ────────────────────────────────────────────────────────────
+/*
 [Route("api/grn")]
 [Authorize]
 public class GrnController : BmsBaseController
@@ -221,7 +222,7 @@ public class ReportsController : BmsBaseController
         [FromQuery] DateOnly to) =>
         Ok();  // TODO: implement
 }
-
+/*
 // ── Customers controller ──────────────────────────────────────────────────────
 [Route("api/customers")]
 [Authorize]
@@ -235,7 +236,7 @@ public class CustomersController : BmsBaseController
     public IActionResult Create([FromBody] CreateCustomerRequest req) =>
         Ok();  // TODO: implement
 }
-
+*/
 // ── Receipts controller ───────────────────────────────────────────────────────
 [Route("api/receipts")]
 [Authorize]

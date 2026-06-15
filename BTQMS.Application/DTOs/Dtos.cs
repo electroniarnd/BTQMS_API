@@ -94,3 +94,47 @@ public record CreateCustomerRequest(string FullName, string Phone, string? Email
 
 // ── Void transaction ──────────────────────────────────────────────────────────
 public record VoidTransactionRequest(string Reason);
+
+
+// ── Customer DTOs (extended) ──────────────────────────────────────────────────
+public record UpdateCustomerRequest(
+    string FullName,
+    string FullNameAr,
+    string? Email
+);
+
+public record CustomerLoyaltyDto(
+    int CustomerId,
+    string FullName,
+    string Phone,
+    int LoyaltyPoints,
+    decimal PointsValueSAR,   // LoyaltyPoints / 100 * 10
+    DateTime? PointsExpiry,
+    decimal TotalSpend
+);
+
+public record RedeemPointsRequest(int Points);
+
+// ── Variant list DTO (flat — for POS grid and variant list endpoints) ─────────
+public record VariantListDto(
+    int VariantId,
+    int ProductId,
+    string ProductName,
+    string ProductNameAr,
+    string Category,
+    string Brand,
+    string Color,
+    string ColorAr,
+    string? ColorHex,
+    string Size,
+    int SizeId,
+    string Barcode,
+    decimal SellingPrice,
+    decimal CostPrice,         // 0 for Cashier/Clerk roles
+    decimal? MaxDiscountPct,
+    int ReorderLevel,
+    int QtyOnHand,
+    int QtyAvailable,
+    string StockStatus,       // OK | Low | Out
+    bool IsActive
+);

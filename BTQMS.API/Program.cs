@@ -179,6 +179,8 @@ try
     builder.Services.AddScoped<IValidator<CreateSupplierRequest>, CreateSupplierValidator>();
     builder.Services.AddScoped<IValidator<CreatePORequest>, CreatePOValidator>();
     builder.Services.AddScoped<IValidator<CreateGRNRequest>, CreateGRNValidator>();
+    builder.Services.AddScoped<ICustomerService, CustomerService>();
+    builder.Services.AddScoped<ICustomerRepository, CustomerRepositoryV2>();
 
     var app = builder.Build();
 

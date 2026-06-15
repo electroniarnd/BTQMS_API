@@ -20,6 +20,9 @@ public interface IProductService
     Task                               DeactivateVariantAsync(int variantId, int userId, CancellationToken ct = default);
     Task<List<CategoryDto>>            GetCategoriesAsync(CancellationToken ct = default);
     Task<List<SizeDto>>                GetSizesAsync(CancellationToken ct = default);
+    Task<VariantDetailDto> GetVariantByIdAsync(int variantId, bool includeCost, CancellationToken ct = default);
+    Task<PagedResult<VariantDetailDto>> GetAllVariantsAsync(int? categoryId, string? search, bool activeOnly, int page, int pageSize, bool includeCost, CancellationToken ct = default);
+
 }
 
 // ── Product Service Implementation ───────────────────────────────────────────
@@ -317,7 +320,55 @@ public class ProductService : IProductService
             s.SizeId, s.Label, s.ScaleName, s.SortOrder))
             .OrderBy(s => s.SortOrder).ToList();
     }
+    // ── GET VARIANT BY ID ─────────────────────────────────────────────────────
+    public async Task<VariantDetailDto> GetVariantByIdAsync(int variantId,
+        bool includeCost, CancellationToken ct = default)
+    {
+        var variant = await _uow.Variants.GetByIdAsync(variantId, ct)
+            ?? throw new NotFoundException("ProductVariant", variantId);
+        var stock = await _uow.Stock.GetAsync(variantId, 1, ct);
+        return MapToVariantDto(variant, stock, variant.Size?.Label ?? "", includeCost);
+    }
 
+    // ── GET ALL VARIANTS (paged flat list) ────────────────────────────────────
+    public async Task<PagedResult<VariantDetailDto>> GetAllVariantsAsync(
+        int? categoryId, string? search, bool activeOnly,
+        int page, int pageSize, bool includeCost,
+        CancellationToken ct = default)
+    {
+        var products = await _uow.Products.GetAllAsync(ct);
+
+        if (activeOnly) products = products.Where(p => p.IsActive);
+        if (categoryId.HasValue) products = products.Where(p => p.CategoryId == categoryId.Value);
+
+        var allVariants = new List<VariantDetailDto>();
+
+        foreach (var product in products)
+        {
+            var full = await _uow.Products.GetWithVariantsAsync(product.ProductId, ct);
+            if (full == null) continue;
+
+            foreach (var v in full.Variants.Where(v => !activeOnly || v.IsActive))
+            {
+                if (!string.IsNullOrWhiteSpace(search))
+                {
+                    var s = search.ToLower();
+                    if (!full.Name.ToLower().Contains(s) &&
+                        !v.Color.ToLower().Contains(s) &&
+                        !v.Barcode.Contains(s) &&
+                        !full.Brand.ToLower().Contains(s))
+                        continue;
+                }
+                var stock = await _uow.Stock.GetAsync(v.VariantId, 1, ct);
+                allVariants.Add(MapToVariantDto(v, stock, v.Size?.Label ?? "", includeCost));
+            }
+        }
+
+        var total = allVariants.Count;
+        var paged = allVariants.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return new PagedResult<VariantDetailDto>(paged, total, page, pageSize,
+            (int)Math.Ceiling((double)total / pageSize));
+    }
     // ── Mappers ───────────────────────────────────────────────────────────────
     private static ProductListDto MapToListDto(Product p, int variantCount, int totalStock) =>
         new(p.ProductId, p.Name, p.NameAr,
