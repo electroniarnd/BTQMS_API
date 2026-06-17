@@ -181,6 +181,13 @@ try
     builder.Services.AddScoped<IValidator<CreateGRNRequest>, CreateGRNValidator>();
     builder.Services.AddScoped<ICustomerService, CustomerService>();
     builder.Services.AddScoped<ICustomerRepository, CustomerRepositoryV2>();
+    // Sprint 3 — Stock Management
+    builder.Services.AddScoped<IStockService, StockService>();
+    builder.Services.AddScoped<IStocktakeService, StocktakeService>();
+
+    // Validators
+    builder.Services.AddScoped<IValidator<CreateStockAdjustmentRequest>, CreateStockAdjustmentValidator>();
+    builder.Services.AddScoped<IValidator<RecordStocktakeCountRequest>, RecordStocktakeCountValidator>();
 
     var app = builder.Build();
 

@@ -26,6 +26,9 @@ public class BtqmsDbContext : DbContext
     public DbSet<TransactionLine>  TransactionLines   => Set<TransactionLine>();
     public DbSet<Payment>          Payments           => Set<Payment>();
     public DbSet<AuditLog>         AuditLogs          => Set<AuditLog>();
+    public DbSet<StocktakeSession> StocktakeSessions => Set<StocktakeSession>();
+    public DbSet<StocktakeLine> StocktakeLines => Set<StocktakeLine>();
+
 
     protected override void OnModelCreating(ModelBuilder mb)
     {

@@ -36,7 +36,7 @@ public class CustomerServiceTests
         _customerRepo.Setup(r => r.GetByPhoneAsync("0501234567", default))
                      .ReturnsAsync(existing);
 
-        var req = new CreateCustomerRequest("Hind Al-Saud", "0501234567", null);
+        var req = new CreateCustomerRequest("Hind Al-Saud", "هند السعود", "0501234567", null);
         var act = async () => await _svc.CreateAsync(req);
 
         await act.Should().ThrowAsync<BusinessRuleException>()
@@ -51,7 +51,7 @@ public class CustomerServiceTests
         _customerRepo.Setup(r => r.AddAsync(It.IsAny<Customer>(), default))
                      .Returns(Task.CompletedTask);
 
-        var req    = new CreateCustomerRequest("Nora Hassan", "0509999999", "nora@email.com");
+        var req    = new CreateCustomerRequest("Nora Hassan", "نورة حسن", "0509999999", "nora@email.com");
         var result = await _svc.CreateAsync(req);
 
         result.Phone.Should().Be("0509999999");

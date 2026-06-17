@@ -87,10 +87,10 @@ public record PaymentMethodBreakdownDto(string Method, decimal Amount, decimal P
 public record TopProductDto(int VariantId, string Name, int QtySold, decimal Revenue);
 
 // ── Customer / Loyalty DTOs ───────────────────────────────────────────────────
-public record CustomerDto(int CustomerId, string FullName, string Phone,
+public record CustomerDto(int CustomerId, string FullName, string FullNameAr, string Phone,
     string? Email, int LoyaltyPoints, decimal TotalSpend);
 
-public record CreateCustomerRequest(string FullName, string Phone, string? Email);
+public record CreateCustomerRequest(string FullName, string FullNameAr, string Phone, string? Email);
 
 // ── Void transaction ──────────────────────────────────────────────────────────
 public record VoidTransactionRequest(string Reason);
@@ -106,6 +106,7 @@ public record UpdateCustomerRequest(
 public record CustomerLoyaltyDto(
     int CustomerId,
     string FullName,
+    string FullNameAr,
     string Phone,
     int LoyaltyPoints,
     decimal PointsValueSAR,   // LoyaltyPoints / 100 * 10

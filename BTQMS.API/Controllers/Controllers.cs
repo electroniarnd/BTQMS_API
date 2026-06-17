@@ -169,7 +169,7 @@ public class GrnController : BmsBaseController
         return Ok(ApiResponse<GRNDto>.Ok(result));
     }
 }
-*/
+
 // ── Stock controller ──────────────────────────────────────────────────────────
 [Route("api/stock")]
 [Authorize]
@@ -191,7 +191,7 @@ public class StockController : BmsBaseController
     public IActionResult CreateAdjustment([FromBody] StockAdjustmentRequest req) =>
         Ok();  // TODO: implement
 }
-
+*/
 // ── Reports controller ────────────────────────────────────────────────────────
 [Route("api/reports")]
 [Authorize(Roles = "Owner,Manager")]

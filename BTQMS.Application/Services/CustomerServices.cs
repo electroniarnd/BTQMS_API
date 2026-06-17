@@ -92,7 +92,7 @@ public class CustomerService : ICustomerService
                 $"A customer with phone '{req.Phone}' already exists.",
                 "DUPLICATE_CUSTOMER_PHONE");
 
-        var customer = Customer.Create(req.FullName, req.Phone, req.Email);
+        var customer = Customer.Create(req.FullName, req.FullNameAr ?? "", req.Phone, req.Email);
 
         await _uow.Customers.AddAsync(customer, ct);
         await _uow.AuditLog.LogAsync(AuditLog.Create(
@@ -164,11 +164,11 @@ public class CustomerService : ICustomerService
 
     // ── Mappers ───────────────────────────────────────────────────────────────
     private static CustomerDto MapToDto(Customer c) =>
-        new(c.CustomerId, c.FullName, c.Phone, c.Email,
+        new(c.CustomerId, c.FullName, c.FullNameAr, c.Phone, c.Email,
             c.LoyaltyPoints, c.TotalSpend);
 
     private static CustomerLoyaltyDto MapToLoyaltyDto(Customer c) =>
-        new(c.CustomerId, c.FullName, c.Phone,
+        new(c.CustomerId, c.FullName, c.FullNameAr, c.Phone,
             c.LoyaltyPoints,
             Math.Floor((decimal)c.LoyaltyPoints / REDEEM_RATE) * REDEEM_VALUE,
             c.PointsExpiry,

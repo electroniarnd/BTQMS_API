@@ -20,6 +20,8 @@ public interface IUnitOfWork : IDisposable
     Task BeginTransactionAsync();
     Task CommitAsync();
     Task RollbackAsync();
+    IStocktakeRepository Stocktakes { get; }
+
 }
 
 // ── Generic repository ────────────────────────────────────────────────────────
@@ -58,6 +60,9 @@ public interface IStockRepository
     Task AddAsync(StockLevel stock, CancellationToken ct = default);
     void Update(StockLevel stock);
     Task AddAdjustmentAsync(StockAdjustment adj, CancellationToken ct = default);
+    Task<IEnumerable<StockAdjustment>> GetAdjustmentHistoryAsync(
+    int? variantId, int branchId, CancellationToken ct = default);
+
 }
 
 // ── Transaction repository ────────────────────────────────────────────────────
@@ -111,4 +116,13 @@ public interface IAuditLogRepository
 {
     Task LogAsync(AuditLog entry, CancellationToken ct = default);
     Task<IEnumerable<AuditLog>> GetRecentAsync(int take = 50, CancellationToken ct = default);
+}
+public interface IStocktakeRepository
+{
+    Task<StocktakeSession?> GetWithLinesAsync(int sessionId, CancellationToken ct = default);
+    Task<StocktakeSession?> GetInProgressAsync(int branchId, CancellationToken ct = default);
+    Task<IEnumerable<StocktakeSession>> GetAllByBranchAsync(int branchId, CancellationToken ct = default);
+    Task<string> GenerateSessionNumberAsync(CancellationToken ct = default);
+    Task AddAsync(StocktakeSession session, CancellationToken ct = default);
+    void Update(StocktakeSession session);
 }

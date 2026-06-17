@@ -229,6 +229,9 @@ public class UnitOfWork : IUnitOfWork
         _transaction?.Dispose();
         _db.Dispose();
     }
+    private IStocktakeRepository? _stocktakes;
+    public IStocktakeRepository Stocktakes => _stocktakes ??= new StocktakeRepository(_db);
+
 }
 
 // ── Generic Repository base ───────────────────────────────────────────────────
@@ -338,6 +341,14 @@ public class StockRepository : IStockRepository
 
     public async Task AddAdjustmentAsync(StockAdjustment adj, CancellationToken ct = default) =>
         await _db.StockAdjustments.AddAsync(adj, ct);
+    public async Task<IEnumerable<StockAdjustment>> GetAdjustmentHistoryAsync(
+    int? variantId, int branchId, CancellationToken ct = default)
+    {
+        var query = _db.StockAdjustments.Where(a => a.BranchId == branchId);
+        if (variantId.HasValue)
+            query = query.Where(a => a.VariantId == variantId.Value);
+        return await query.OrderByDescending(a => a.CreatedAt).ToListAsync(ct);
+    }
 }
 
 public class TransactionRepository : Repository<Transaction>, ITransactionRepository

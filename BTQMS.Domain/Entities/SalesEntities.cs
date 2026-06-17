@@ -17,8 +17,8 @@ public class Customer
     public bool     IsActive      { get; private set; } = true;
     public DateTime CreatedAt     { get; private set; } = DateTime.UtcNow;
 
-    public static Customer Create(string fullName, string phone, string? email = null) =>
-        new() { FullName = fullName, Phone = phone, Email = email };
+    public static Customer Create(string fullName, string fullNameAr, string phone, string? email = null) =>
+        new() { FullName = fullName, FullNameAr = fullNameAr, Phone = phone, Email = email };
 
     public void EarnPoints(int points, int monthsExpiry = 12)
     {

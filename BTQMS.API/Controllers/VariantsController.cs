@@ -1,14 +1,11 @@
 using BTQMS.Application.DTOs;
 using BTQMS.Application.Services;
-using BTQMS.Domain.Interfaces;
-using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BTQMS.API.Controllers;
 
-// ── Product Variants Controller ───────────────────────────────────────────────
-[Route("api/variants")]
+[Route("api/products")]
 [Authorize]
 public class VariantsController : BmsBaseController
 {
@@ -18,31 +15,10 @@ public class VariantsController : BmsBaseController
         => _productSvc = productSvc;
 
     /// <summary>
-    /// Get all variants for a specific product.
+    /// Get all variants — flat paged list.
+    /// Used by: POS product grid, stock dashboard, offline cache sync.
     /// </summary>
-    [HttpGet("by-product/{productId:int}")]
-    public async Task<IActionResult> GetByProduct(int productId, CancellationToken ct)
-    {
-        var includeCost = CurrentUserRole is "Owner" or "Manager";
-        var product     = await _productSvc.GetByIdAsync(productId, includeCost, ct);
-        return Ok(ApiResponse<List<VariantDetailDto>>.Ok(product.Variants));
-    }
-
-    /// <summary>
-    /// Get a single variant by ID.
-    /// </summary>
-    [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id, CancellationToken ct)
-    {
-        var includeCost = CurrentUserRole is "Owner" or "Manager";
-        var variant     = await _productSvc.GetVariantByIdAsync(id, includeCost, ct);
-        return Ok(ApiResponse<VariantDetailDto>.Ok(variant));
-    }
-
-    /// <summary>
-    /// Get all active variants — used for POS product grid and stock screens.
-    /// </summary>
-    [HttpGet]
+    [HttpGet("variants")]
     public async Task<IActionResult> GetAll(
         [FromQuery] int?    categoryId,
         [FromQuery] string? search,
@@ -52,8 +28,32 @@ public class VariantsController : BmsBaseController
         CancellationToken ct = default)
     {
         var includeCost = CurrentUserRole is "Owner" or "Manager";
-        var result      = await _productSvc.GetAllVariantsAsync(
+        var result = await _productSvc.GetAllVariantsAsync(
             categoryId, search, activeOnly, page, pageSize, includeCost, ct);
         return Ok(ApiResponse<PagedResult<VariantDetailDto>>.Ok(result));
+    }
+
+    /// <summary>
+    /// Get all variants for a specific product.
+    /// Used by: product detail screen, edit product page.
+    /// </summary>
+    [HttpGet("{productId:int}/variants")]
+    public async Task<IActionResult> GetByProduct(int productId, CancellationToken ct)
+    {
+        var includeCost = CurrentUserRole is "Owner" or "Manager";
+        var product     = await _productSvc.GetByIdAsync(productId, includeCost, ct);
+        return Ok(ApiResponse<List<VariantDetailDto>>.Ok(product.Variants));
+    }
+
+    /// <summary>
+    /// Get a single variant by variant ID.
+    /// Used by: stock adjustment screen, edit variant page.
+    /// </summary>
+    [HttpGet("variants/{id:int}")]
+    public async Task<IActionResult> GetById(int id, CancellationToken ct)
+    {
+        var includeCost = CurrentUserRole is "Owner" or "Manager";
+        var result      = await _productSvc.GetVariantByIdAsync(id, includeCost, ct);
+        return Ok(ApiResponse<VariantDetailDto>.Ok(result));
     }
 }
