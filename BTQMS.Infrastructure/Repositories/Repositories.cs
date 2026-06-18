@@ -13,7 +13,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 
-namespace BTQMS.Infrastructure.Services;
+namespace BTQMS.Infrastructure.Repositories;
 
 // ── Auth Service ──────────────────────────────────────────────────────────────
 public interface IAuthService
@@ -186,6 +186,7 @@ public class UnitOfWork : IUnitOfWork
     private IGRNRepository?            _grns;
     private IUserRepository?           _users;
     private IAuditLogRepository?       _auditLog;
+    private IBranchRepository? _branches;
 
     public IProductRepository        Products       => _products       ??= new ProductRepositoryV2(_db);
     public IProductVariantRepository Variants       => _variants       ??= new ProductVariantRepository(_db);
@@ -197,6 +198,7 @@ public class UnitOfWork : IUnitOfWork
     public IGRNRepository            GRNs           => _grns           ??= new GRNRepository(_db);
     public IUserRepository           Users          => _users          ??= new UserRepository(_db);
     public IAuditLogRepository       AuditLog       => _auditLog       ??= new AuditLogRepository(_db);
+    public IBranchRepository Branches => _branches ??= new BranchRepository(_db);
 
     public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
         _db.SaveChangesAsync(ct);
@@ -232,6 +234,7 @@ public class UnitOfWork : IUnitOfWork
     private IStocktakeRepository? _stocktakes;
     public IStocktakeRepository Stocktakes => _stocktakes ??= new StocktakeRepository(_db);
 
+    Domain.Interfaces.IBranchRepository IUnitOfWork.Branches => _branches ??= new BranchRepository(_db);
 }
 
 // ── Generic Repository base ───────────────────────────────────────────────────
@@ -472,4 +475,25 @@ public class AuditLogRepository : IAuditLogRepository
         CancellationToken ct = default) =>
         await _db.AuditLogs.OrderByDescending(l => l.CreatedAt)
             .Take(take).ToListAsync(ct);
+    public async Task<IEnumerable<AuditLog>> GetFilteredAsync(
+    string? entityType, string? entityId,
+    int? userId, string? action,
+    DateTime? from, DateTime? to,
+    CancellationToken ct = default)
+    {
+        var query = _db.AuditLogs.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(entityType))
+            query = query.Where(l => l.EntityType == entityType);
+        if (!string.IsNullOrWhiteSpace(entityId))
+            query = query.Where(l => l.EntityId == entityId);
+        if (userId.HasValue)
+            query = query.Where(l => l.UserId == userId.Value);
+        if (!string.IsNullOrWhiteSpace(action))
+            query = query.Where(l => l.Action.Contains(action));
+        if (from.HasValue)
+            query = query.Where(l => l.CreatedAt >= from.Value);
+        if (to.HasValue)
+            query = query.Where(l => l.CreatedAt <= to.Value);
+        return await query.OrderByDescending(l => l.CreatedAt).ToListAsync(ct);
+    }
 }

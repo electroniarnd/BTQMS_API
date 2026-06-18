@@ -4,7 +4,6 @@ using BTQMS.Application.Services;
 using BTQMS.Domain.Interfaces;
 using BTQMS.Infrastructure.Data;
 using BTQMS.Infrastructure.Repositories;
-using BTQMS.Infrastructure.Services;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
@@ -39,7 +38,7 @@ try
             builder.Configuration.GetConnectionString("BTQMS"),
             sql =>
             {
-                sql.EnableRetryOnFailure(maxRetryCount: 3);
+          //      sql.EnableRetryOnFailure(maxRetryCount: 3);
                 sql.CommandTimeout(30);
                 sql.MigrationsAssembly("BTQMS.Infrastructure");
             }));
@@ -188,6 +187,21 @@ try
     // Validators
     builder.Services.AddScoped<IValidator<CreateStockAdjustmentRequest>, CreateStockAdjustmentValidator>();
     builder.Services.AddScoped<IValidator<RecordStocktakeCountRequest>, RecordStocktakeCountValidator>();
+
+    // Sprint 6 — Users, Settings, AuditLog
+    builder.Services.AddScoped<IUserService, UserService>();
+    builder.Services.AddScoped<ISettingsService, SettingsService>();
+    builder.Services.AddScoped<IAuditLogService, AuditLogService>();
+
+    // Repositories
+    builder.Services.AddScoped<IUserRepository, UserRepositoryV2>();
+    builder.Services.AddScoped<IBranchRepository, BranchRepository>();
+    builder.Services.AddScoped<IAuditLogRepository, AuditLogRepositoryV2>();
+
+    // Validators
+    builder.Services.AddScoped<IValidator<CreateUserRequest>, CreateUserValidator>();
+    builder.Services.AddScoped<IValidator<ChangePasswordRequest>, ChangePasswordValidator>();
+    builder.Services.AddScoped<IValidator<UpdateSystemSettingsRequest>, UpdateSystemSettingsValidator>();
 
     var app = builder.Build();
 

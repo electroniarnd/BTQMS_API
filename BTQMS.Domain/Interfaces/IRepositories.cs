@@ -21,6 +21,7 @@ public interface IUnitOfWork : IDisposable
     Task CommitAsync();
     Task RollbackAsync();
     IStocktakeRepository Stocktakes { get; }
+    IBranchRepository Branches { get; }
 
 }
 
@@ -116,6 +117,11 @@ public interface IAuditLogRepository
 {
     Task LogAsync(AuditLog entry, CancellationToken ct = default);
     Task<IEnumerable<AuditLog>> GetRecentAsync(int take = 50, CancellationToken ct = default);
+    Task<IEnumerable<AuditLog>> GetFilteredAsync(
+    string? entityType, string? entityId,
+    int? userId, string? action,
+    DateTime? from, DateTime? to,
+    CancellationToken ct = default);
 }
 public interface IStocktakeRepository
 {
@@ -125,4 +131,7 @@ public interface IStocktakeRepository
     Task<string> GenerateSessionNumberAsync(CancellationToken ct = default);
     Task AddAsync(StocktakeSession session, CancellationToken ct = default);
     void Update(StocktakeSession session);
+}
+public interface IBranchRepository : IRepository<Branch>
+{
 }

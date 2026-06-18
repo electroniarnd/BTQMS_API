@@ -1,7 +1,7 @@
 using BTQMS.Domain.Entities;
 using BTQMS.Domain.Interfaces;
 using BTQMS.Infrastructure.Data;
-using BTQMS.Infrastructure.Services;
+using BTQMS.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 namespace BTQMS.Infrastructure.Repositories;

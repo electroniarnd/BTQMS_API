@@ -1,6 +1,6 @@
 using BTQMS.Application.DTOs;
 using BTQMS.Application.Services;
-using BTQMS.Infrastructure.Services;
+using BTQMS.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -254,16 +254,4 @@ public class ReceiptsController : BmsBaseController
     public IActionResult SendEmail(string receiptNumber,
         [FromQuery] string email) =>
         Ok();  // TODO: implement
-}
-
-// ── Settings controller ───────────────────────────────────────────────────────
-[Route("api/settings")]
-[Authorize(Roles = "Owner")]
-public class SettingsController : BmsBaseController
-{
-    [HttpGet]
-    public IActionResult Get() => Ok();  // TODO: implement
-
-    [HttpPut]
-    public IActionResult Update() => Ok();  // TODO: implement
 }

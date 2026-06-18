@@ -48,8 +48,8 @@ public class BtqmsDbContext : DbContext
         {
             // Fallback for design-time migrations
             optionsBuilder.UseSqlServer(
-                "Server=localhost;Database=BTQMS;Trusted_Connection=True;",
-                sql => sql.EnableRetryOnFailure(3));
+                "Server=localhost;Database=BTQMS;Trusted_Connection=True;");
+//                sql => sql.EnableRetryOnFailure(3));
         }
     }
 }
