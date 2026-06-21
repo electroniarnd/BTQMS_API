@@ -30,7 +30,7 @@ public record VariantDto(int VariantId, int ProductId, string ProductName,
     string Color, string ColorAr, string? ColorHex, string Size,
     string Barcode, decimal SellingPrice, decimal? MaxDiscountPct,
     int ReorderLevel, int QtyAvailable, bool IsActive);
-
+/*
 // ── POS / Transaction DTOs ────────────────────────────────────────────────────
 public record CartLineRequest(int VariantId, int Qty, decimal DiscountPct);
 public record CreateTransactionRequest(int BranchId, int CashierId,
@@ -50,7 +50,7 @@ public record TransactionLineDto(int LineId, int VariantId, string ProductName,
 
 public record CompletedSaleDto(int TxnId, string ReceiptNumber,
     string ReceiptPdfUrl, string ZatcaQrCode, decimal Change);
-
+*/
 // ── GRN DTOs ──────────────────────────────────────────────────────────────────
 /*
  // Sprint 2
@@ -93,7 +93,7 @@ public record CustomerDto(int CustomerId, string FullName, string FullNameAr, st
 public record CreateCustomerRequest(string FullName, string FullNameAr, string Phone, string? Email);
 
 // ── Void transaction ──────────────────────────────────────────────────────────
-public record VoidTransactionRequest(string Reason);
+//public record VoidTransactionRequest(string Reason);
 
 
 // ── Customer DTOs (extended) ──────────────────────────────────────────────────

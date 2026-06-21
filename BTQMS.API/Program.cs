@@ -1,21 +1,22 @@
 using BTQMS.API.Middleware;
 using BTQMS.Application.DTOs;
+using BTQMS.Application.DTOs;
+using BTQMS.Application.Services;
 using BTQMS.Application.Services;
 using BTQMS.Domain.Interfaces;
 using BTQMS.Infrastructure.Data;
 using BTQMS.Infrastructure.Repositories;
+using BTQMS.Infrastructure.Repositories;
+using FluentValidation;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
 using System.Text;
-using BTQMS.Application.Services;
-using BTQMS.Application.DTOs;
-using BTQMS.Infrastructure.Repositories;
-using FluentValidation;
 
 // ── Serilog bootstrap logger ──────────────────────────────────────────────────
 Log.Logger = new LoggerConfiguration()
@@ -76,7 +77,7 @@ try
 
     // ── Application Services ──────────────────────────────────────────────────
     builder.Services.AddScoped<IUnitOfWork,          UnitOfWork>();
-    builder.Services.AddScoped<IPosService,          PosService>();
+   // builder.Services.AddScoped<IPosService,          PosService>();
     builder.Services.AddScoped<IGrnService,          GrnService>();
     builder.Services.AddScoped<IReceiptNumberService,ReceiptNumberService>();
     builder.Services.AddScoped<IZatcaService,        ZatcaService>();
@@ -187,6 +188,12 @@ try
     // Validators
     builder.Services.AddScoped<IValidator<CreateStockAdjustmentRequest>, CreateStockAdjustmentValidator>();
     builder.Services.AddScoped<IValidator<RecordStocktakeCountRequest>, RecordStocktakeCountValidator>();
+
+    // Sprint 4 — POS
+    builder.Services.AddScoped<IPOSService, POSService>();
+    builder.Services.AddScoped<IValidator<CreateTransactionRequest>, CreateTransactionValidator>();
+    builder.Services.AddScoped<IValidator<ProcessPaymentRequest>, ProcessPaymentValidator>();
+    builder.Services.AddScoped<IValidator<CreateReturnRequest>, CreateReturnValidator>();
 
     // Sprint 6 — Users, Settings, AuditLog
     builder.Services.AddScoped<IUserService, UserService>();

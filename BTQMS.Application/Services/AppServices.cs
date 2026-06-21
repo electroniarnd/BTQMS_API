@@ -85,6 +85,7 @@ public static class CostService
 }
 
 // ── POS Service ───────────────────────────────────────────────────────────────
+/*
 public interface IPosService
 {
     Task<TransactionDto> CreateTransactionAsync(CreateTransactionRequest req, CancellationToken ct = default);
@@ -162,7 +163,7 @@ public class PosService : IPosService
             throw;
         }
     }
-
+    
     public async Task<CompletedSaleDto> ProcessPaymentAsync(
         int txnId, ProcessPaymentRequest req, CancellationToken ct = default)
     {
@@ -234,7 +235,7 @@ public class PosService : IPosService
             throw;
         }
     }
-
+    
     public async Task VoidTransactionAsync(int txnId, string reason,
         int voidedBy, CancellationToken ct = default)
     {
@@ -260,6 +261,7 @@ public class PosService : IPosService
             )).ToList(),
             txn.CreatedAt);
 }
+*/
 
 // ── GRN Service ───────────────────────────────────────────────────────────────
 public interface IGrnService

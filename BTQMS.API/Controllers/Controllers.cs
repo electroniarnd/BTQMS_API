@@ -82,6 +82,7 @@ public class AuthController : BmsBaseController
     }
 }
 
+/*
 // ── POS controller ────────────────────────────────────────────────────────────
 [Route("api/pos")]
 [Authorize]
@@ -133,7 +134,7 @@ public class PosController : BmsBaseController
         return Ok(ApiResponse<string>.Ok("Transaction voided."));
     }
 }
-
+*/
  // Sprint 2
 // ── GRN controller ────────────────────────────────────────────────────────────
 /*
