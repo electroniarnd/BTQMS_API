@@ -239,6 +239,7 @@ public class CustomersController : BmsBaseController
 }
 */
 // ── Receipts controller ───────────────────────────────────────────────────────
+/*
 [Route("api/receipts")]
 [Authorize]
 public class ReceiptsController : BmsBaseController
@@ -256,3 +257,4 @@ public class ReceiptsController : BmsBaseController
         [FromQuery] string email) =>
         Ok();  // TODO: implement
 }
+*/

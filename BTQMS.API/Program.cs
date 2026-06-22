@@ -7,6 +7,7 @@ using BTQMS.Domain.Interfaces;
 using BTQMS.Infrastructure.Data;
 using BTQMS.Infrastructure.Repositories;
 using BTQMS.Infrastructure.Repositories;
+using BTQMS.Infrastructure.Services;
 using FluentValidation;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -194,6 +195,20 @@ try
     builder.Services.AddScoped<IValidator<CreateTransactionRequest>, CreateTransactionValidator>();
     builder.Services.AddScoped<IValidator<ProcessPaymentRequest>, ProcessPaymentValidator>();
     builder.Services.AddScoped<IValidator<CreateReturnRequest>, CreateReturnValidator>();
+    
+    // Sprint 5 — Payment & Receipts
+    builder.Services.AddScoped<IReceiptAppService, ReceiptAppService>();
+    builder.Services.AddScoped<IQrImageService, QrImageService>();
+    builder.Services.AddScoped<ReceiptPdfGenerator>();
+    builder.Services.AddScoped<IEmailService, AzureEmailService>();
+
+    // Payment Gateway — Phase 1 uses manual terminal entry
+    // (Q7: acquiring bank still TBD — swap IPaymentGatewayProvider once selected)
+    builder.Services.AddScoped<IPaymentGatewayService, PaymentGatewayService>();
+    builder.Services.AddScoped<IPaymentGatewayProvider, ManualTerminalProvider>();
+
+    // Validators
+    builder.Services.AddScoped<IValidator<SendReceiptRequest>, SendReceiptValidator>();
 
     // Sprint 6 — Users, Settings, AuditLog
     builder.Services.AddScoped<IUserService, UserService>();
