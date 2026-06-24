@@ -23,6 +23,7 @@ public interface IProductService
     Task<VariantDetailDto> GetVariantByIdAsync(int variantId, bool includeCost, CancellationToken ct = default);
     Task<PagedResult<VariantDetailDto>> GetAllVariantsAsync(int? categoryId, string? search, bool activeOnly, int page, int pageSize, bool includeCost, CancellationToken ct = default);
 
+
 }
 
 // ── Product Service Implementation ───────────────────────────────────────────
@@ -115,25 +116,82 @@ public class ProductService : IProductService
     }
 
     // ── CREATE PRODUCT ────────────────────────────────────────────────────────
+    // ── CREATE PRODUCT ────────────────────────────────────────────────────────────
     public async Task<ProductDetailDto> CreateAsync(CreateProductRequest req,
         int userId, CancellationToken ct = default)
     {
-        // Validate category exists
-        var categories = await GetCategoriesAsync(ct);
-        if (!categories.Any(c => c.CategoryId == req.CategoryId))
-            throw new NotFoundException("Category", req.CategoryId);
+        // ── Step 1: Resolve CategoryId ─────────────────────────────────────────
+        int categoryId;
 
-        // Check duplicate name
+        if (req.CategoryId.HasValue && req.CategoryId > 0)
+        {
+            // CategoryId explicitly provided — validate it exists
+            var categories = await GetCategoriesAsync(ct);
+            if (!categories.Any(c => c.CategoryId == req.CategoryId.Value))
+                throw new NotFoundException("Category", req.CategoryId.Value);
+
+            categoryId = req.CategoryId.Value;
+        }
+        else if (!string.IsNullOrWhiteSpace(req.CategoryName))
+        {
+            // CategoryName provided — check if it already exists (case-insensitive)
+            var categories = await GetCategoriesAsync(ct);
+            var existing = categories.FirstOrDefault(c =>
+                string.Equals(c.Name, req.CategoryName.Trim(),
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (existing != null)
+            {
+                // Already exists — use it
+                categoryId = existing.CategoryId;
+                _logger.LogInformation(
+                    "Category '{Name}' already exists (Id={Id}) — using existing.",
+                    req.CategoryName, categoryId);
+            }
+            else
+            {
+                // Does not exist — auto-create it
+                var maxSort = categories.Any() ? categories.Max(c => c.SortOrder) : 0;
+                var newCat = new Category();
+                SetProp(newCat, "Name", req.CategoryName.Trim());
+                SetProp(newCat, "NameAr", req.CategoryNameAr?.Trim() ?? "");
+                SetProp(newCat, "SortOrder", maxSort + 10);
+                SetProp(newCat, "IsActive", true);
+
+                await _uow.Categories.AddAsync(newCat, ct);
+                await _uow.SaveChangesAsync(ct);
+
+                categoryId = newCat.CategoryId;
+                _logger.LogInformation(
+                    "Category '{Name}' (Id={Id}) auto-created during product create.",
+                    req.CategoryName, categoryId);
+
+                await _uow.AuditLog.LogAsync(AuditLog.Create(
+                    "Category.AutoCreate", "Category",
+                    categoryId.ToString(), userId, null, null,
+                    $"Name:{req.CategoryName}, CreatedWithProduct:{req.Name}"), ct);
+                await _uow.SaveChangesAsync(ct);
+            }
+        }
+        else
+        {
+            throw new BusinessRuleException(
+                "Either CategoryId or CategoryName must be provided.",
+                "CATEGORY_REQUIRED");
+        }
+
+        // ── Step 2: Check duplicate product name ────────────────────────────────
         var exists = await _uow.Products.ExistsByNameAsync(req.Name, null, ct);
         if (exists)
             throw new BusinessRuleException(
                 $"A product named '{req.Name}' already exists.",
                 "DUPLICATE_PRODUCT_NAME");
 
+        // ── Step 3: Create product ──────────────────────────────────────────────
         var product = Product.Create(
             req.Name,
             req.NameAr ?? "",
-            req.CategoryId,
+            categoryId,
             req.Brand ?? "",
             userId,
             req.Description,
@@ -146,13 +204,20 @@ public class ProductService : IProductService
 
         await _uow.AuditLog.LogAsync(AuditLog.Create(
             "Product.Create", "Product", product.ProductId.ToString(),
-            userId, null, null, $"Name: {req.Name}"), ct);
+            userId, null, null,
+            $"Name:{req.Name}, CategoryId:{categoryId}"), ct);
         await _uow.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Product {Name} created by user {UserId}", req.Name, userId);
+        _logger.LogInformation(
+            "Product '{Name}' (Id={Id}) created in category {CategoryId} by user {UserId}",
+            req.Name, product.ProductId, categoryId, userId);
+
         return await MapToDetailDtoAsync(product, true, ct);
     }
 
+    // Helper to set private properties (already in ProductService)
+    private static void SetProp(object obj, string name, object? value) =>
+        obj.GetType().GetProperty(name)?.SetValue(obj, value);
     // ── UPDATE PRODUCT ────────────────────────────────────────────────────────
     public async Task<ProductDetailDto> UpdateAsync(int productId,
         UpdateProductRequest req, int userId, CancellationToken ct = default)
@@ -307,12 +372,11 @@ public class ProductService : IProductService
     // ── LOOKUPS ───────────────────────────────────────────────────────────────
     public async Task<List<CategoryDto>> GetCategoriesAsync(CancellationToken ct = default)
     {
-        var cats = await _uow.Products.GetCategoriesAsync(ct);
+        var cats = await _uow.Categories.GetAllAsync(ct);
         return cats.Select(c => new CategoryDto(
             c.CategoryId, c.Name, c.NameAr, c.SortOrder))
             .OrderBy(c => c.SortOrder).ToList();
     }
-
     public async Task<List<SizeDto>> GetSizesAsync(CancellationToken ct = default)
     {
         var sizes = await _uow.Products.GetSizesAsync(ct);

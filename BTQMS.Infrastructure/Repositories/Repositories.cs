@@ -235,6 +235,8 @@ public class UnitOfWork : IUnitOfWork
     public IStocktakeRepository Stocktakes => _stocktakes ??= new StocktakeRepository(_db);
 
     Domain.Interfaces.IBranchRepository IUnitOfWork.Branches => _branches ??= new BranchRepository(_db);
+    private ICategoryRepository? _categories;
+    public ICategoryRepository Categories => _categories ??= new CategoryRepository(_db);
 }
 
 // ── Generic Repository base ───────────────────────────────────────────────────
@@ -496,4 +498,24 @@ public class AuditLogRepository : IAuditLogRepository
             query = query.Where(l => l.CreatedAt <= to.Value);
         return await query.OrderByDescending(l => l.CreatedAt).ToListAsync(ct);
     }
+}
+public class CategoryRepository : ICategoryRepository
+{
+    private readonly BtqmsDbContext _db;
+    public CategoryRepository(BtqmsDbContext db) => _db = db;
+
+    public async Task<Category?> GetByIdAsync(int id, CancellationToken ct = default) =>
+        await _db.Categories.FindAsync(new object[] { id }, ct);
+
+    public async Task<IEnumerable<Category>> GetAllAsync(CancellationToken ct = default) =>
+        await _db.Categories
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.SortOrder)
+            .ToListAsync(ct);
+
+    public async Task AddAsync(Category category, CancellationToken ct = default) =>
+        await _db.Categories.AddAsync(category, ct);
+
+    public void Update(Category category) =>
+        _db.Categories.Update(category);
 }

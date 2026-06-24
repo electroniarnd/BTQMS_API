@@ -58,10 +58,12 @@ public record SizeDto(int SizeId, string Label, string ScaleName, int SortOrder)
 // ── Create/Update requests ────────────────────────────────────────────────────
 
 public record CreateProductRequest(
-    string  Name,
-    string  NameAr,
-    int     CategoryId,
-    string  Brand,
+    string Name,
+    string NameAr,
+    int? CategoryId,      // optional if CategoryName supplied
+    string? CategoryName,    // if supplied and not found, auto-create
+    string? CategoryNameAr,  // Arabic name for auto-created category
+    string Brand,
     string? Description,
     string? DescriptionAr,
     string? Season,
@@ -131,16 +133,20 @@ public class CreateProductValidator : AbstractValidator<CreateProductRequest>
     {
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Product name is required.")
-            .MaximumLength(120).WithMessage("Product name must not exceed 120 characters.");
+            .MaximumLength(120);
 
         RuleFor(x => x.NameAr)
-            .MaximumLength(120).WithMessage("Arabic name must not exceed 120 characters.");
+            .MaximumLength(120);
 
-        RuleFor(x => x.CategoryId)
-            .GreaterThan(0).WithMessage("A valid category must be selected.");
+        // Either CategoryId or CategoryName must be supplied
+        RuleFor(x => x)
+            .Must(x => x.CategoryId.HasValue && x.CategoryId > 0
+                    || !string.IsNullOrWhiteSpace(x.CategoryName))
+            .WithMessage("Either CategoryId or CategoryName must be provided.")
+            .OverridePropertyName("Category");
 
         RuleFor(x => x.Brand)
-            .MaximumLength(60).WithMessage("Brand must not exceed 60 characters.");
+            .MaximumLength(60);
 
         RuleFor(x => x.Description)
             .MaximumLength(2000).When(x => x.Description != null);

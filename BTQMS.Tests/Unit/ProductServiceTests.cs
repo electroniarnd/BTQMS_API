@@ -115,7 +115,7 @@ public class ProductServiceTests
                     .ReturnsAsync(new List<Category>());
 
         var req = new BTQMS.Application.DTOs.CreateProductRequest(
-            "Test Dress", "", 99, "Brand", null, null, null, null);
+            "Test Dress", "", 99, "","","Brand", null, null, null, null);
 
         var act = async () => await _svc.CreateAsync(req, 1);
         await act.Should().ThrowAsync<NotFoundException>()
@@ -133,7 +133,7 @@ public class ProductServiceTests
                     .ReturnsAsync(true);
 
         var req = new BTQMS.Application.DTOs.CreateProductRequest(
-            "Evening Gown", "", 1, "Brand", null, null, null, null);
+            "Evening Gown", "", 1, "","","Brand", null, null, null, null);
 
         var act = async () => await _svc.CreateAsync(req, 1);
         await act.Should().ThrowAsync<BusinessRuleException>()
@@ -239,7 +239,7 @@ public class ProductValidatorTests
     [Fact]
     public async Task CreateProduct_FailsValidation_WhenNameEmpty()
     {
-        var req    = new BTQMS.Application.DTOs.CreateProductRequest("", "", 1, "", null, null, null, null);
+        var req    = new BTQMS.Application.DTOs.CreateProductRequest("", "", 1,"","", "", null, null, null, null);
         var result = await _validator.ValidateAsync(req);
         result.IsValid.Should().BeFalse();
         result.Errors.Should().Contain(e => e.PropertyName == "Name");
@@ -248,7 +248,7 @@ public class ProductValidatorTests
     [Fact]
     public async Task CreateProduct_FailsValidation_WhenCategoryZero()
     {
-        var req    = new BTQMS.Application.DTOs.CreateProductRequest("Valid Name", "", 0, "", null, null, null, null);
+        var req    = new BTQMS.Application.DTOs.CreateProductRequest("Valid Name", "",0, "","", "", null, null, null, null);
         var result = await _validator.ValidateAsync(req);
         result.IsValid.Should().BeFalse();
         result.Errors.Should().Contain(e => e.PropertyName == "CategoryId");
@@ -257,7 +257,7 @@ public class ProductValidatorTests
     [Fact]
     public async Task CreateProduct_PassesValidation_WhenValid()
     {
-        var req    = new BTQMS.Application.DTOs.CreateProductRequest("Evening Gown", "ثوب سهرة", 1, "Designer", null, null, null, null);
+        var req    = new BTQMS.Application.DTOs.CreateProductRequest("Evening Gown", "ثوب سهرة", 1, "","","Designer", null, null, null, null);
         var result = await _validator.ValidateAsync(req);
         result.IsValid.Should().BeTrue();
     }

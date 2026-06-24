@@ -22,7 +22,7 @@ public interface IUnitOfWork : IDisposable
     Task RollbackAsync();
     IStocktakeRepository Stocktakes { get; }
     IBranchRepository Branches { get; }
-
+    ICategoryRepository Categories { get; }
 }
 
 // ── Generic repository ────────────────────────────────────────────────────────
@@ -34,7 +34,13 @@ public interface IRepository<T> where T : class
     void Update(T entity);
     void Remove(T entity);
 }
-
+public interface ICategoryRepository
+{
+    Task<Category?> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<IEnumerable<Category>> GetAllAsync(CancellationToken ct = default);
+    Task AddAsync(Category category, CancellationToken ct = default);
+    void Update(Category category);
+}
 // ── Product repositories ──────────────────────────────────────────────────────
 public interface IProductRepository : IRepository<Product>
 {
