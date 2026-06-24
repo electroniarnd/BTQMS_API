@@ -61,8 +61,8 @@ public record CreateProductRequest(
     string Name,
     string NameAr,
     int? CategoryId,      // optional if CategoryName supplied
-    string? CategoryName,    // if supplied and not found, auto-create
-    string? CategoryNameAr,  // Arabic name for auto-created category
+    string? Category,    // if supplied and not found, auto-create
+    string? CategoryAr,  // Arabic name for auto-created category
     string Brand,
     string? Description,
     string? DescriptionAr,
@@ -141,8 +141,8 @@ public class CreateProductValidator : AbstractValidator<CreateProductRequest>
         // Either CategoryId or CategoryName must be supplied
         RuleFor(x => x)
             .Must(x => x.CategoryId.HasValue && x.CategoryId > 0
-                    || !string.IsNullOrWhiteSpace(x.CategoryName))
-            .WithMessage("Either CategoryId or CategoryName must be provided.")
+                    || !string.IsNullOrWhiteSpace(x.Category))
+            .WithMessage("Either CategoryId or Category must be provided.")
             .OverridePropertyName("Category");
 
         RuleFor(x => x.Brand)

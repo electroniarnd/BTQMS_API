@@ -132,12 +132,12 @@ public class ProductService : IProductService
 
             categoryId = req.CategoryId.Value;
         }
-        else if (!string.IsNullOrWhiteSpace(req.CategoryName))
+        else if (!string.IsNullOrWhiteSpace(req.Category))
         {
             // CategoryName provided — check if it already exists (case-insensitive)
             var categories = await GetCategoriesAsync(ct);
             var existing = categories.FirstOrDefault(c =>
-                string.Equals(c.Name, req.CategoryName.Trim(),
+                string.Equals(c.Name, req.Category.Trim(),
                     StringComparison.OrdinalIgnoreCase));
 
             if (existing != null)
@@ -146,15 +146,15 @@ public class ProductService : IProductService
                 categoryId = existing.CategoryId;
                 _logger.LogInformation(
                     "Category '{Name}' already exists (Id={Id}) — using existing.",
-                    req.CategoryName, categoryId);
+                    req.Category, categoryId);
             }
             else
             {
                 // Does not exist — auto-create it
                 var maxSort = categories.Any() ? categories.Max(c => c.SortOrder) : 0;
                 var newCat = new Category();
-                SetProp(newCat, "Name", req.CategoryName.Trim());
-                SetProp(newCat, "NameAr", req.CategoryNameAr?.Trim() ?? "");
+                SetProp(newCat, "Name", req.Category.Trim());
+                SetProp(newCat, "NameAr", req.CategoryAr?.Trim() ?? "");
                 SetProp(newCat, "SortOrder", maxSort + 10);
                 SetProp(newCat, "IsActive", true);
 
@@ -164,12 +164,12 @@ public class ProductService : IProductService
                 categoryId = newCat.CategoryId;
                 _logger.LogInformation(
                     "Category '{Name}' (Id={Id}) auto-created during product create.",
-                    req.CategoryName, categoryId);
+                    req.Category, categoryId);
 
                 await _uow.AuditLog.LogAsync(AuditLog.Create(
                     "Category.AutoCreate", "Category",
                     categoryId.ToString(), userId, null, null,
-                    $"Name:{req.CategoryName}, CreatedWithProduct:{req.Name}"), ct);
+                    $"Name:{req.Category}, CreatedWithProduct:{req.Name}"), ct);
                 await _uow.SaveChangesAsync(ct);
             }
         }
