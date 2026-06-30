@@ -39,7 +39,7 @@ public record VariantDetailDto(
     string   Color,
     string   ColorAr,
     string?  ColorHex,
-    string   Size,
+    string   SizeLabel,
     int      SizeId,
     string   Barcode,
     decimal  CostPrice,       // Visible to Manager/Owner only
@@ -87,7 +87,8 @@ public record CreateVariantRequest(
     string   Color,
     string   ColorAr,
     string?  ColorHex,
-    int      SizeId,
+    int?      SizeId,
+    string?  SizeLabel,        // optional if SizeId supplied
     string?  Barcode,        // null = auto-generate
     decimal  CostPrice,
     decimal  SellingPrice,
@@ -172,8 +173,13 @@ public class CreateVariantValidator : AbstractValidator<CreateVariantRequest>
             .When(x => x.ColorHex != null)
             .WithMessage("Color hex must be in format #RRGGBB.");
 
-        RuleFor(x => x.SizeId)
-            .GreaterThan(0).WithMessage("A valid size must be selected.");
+//        RuleFor(x => x.SizeId)
+//            .GreaterThan(0).WithMessage("A valid size must be selected.");
+         RuleFor(x => x)
+        .Must(x => x.SizeId.HasValue && x.SizeId > 0
+                || !string.IsNullOrWhiteSpace(x.SizeLabel))
+        .WithMessage("Either SizeId or Sizey must be provided.")
+        .OverridePropertyName("Category");
 
         RuleFor(x => x.Barcode)
             .MaximumLength(30)

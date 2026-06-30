@@ -141,6 +141,7 @@ public class ProductVariant : BaseEntity
         string   colorAr,
         string?  colorHex,
         int      sizeId,
+        string?  label,
         string   barcode,
         decimal  costPrice,
         decimal  sellingPrice,

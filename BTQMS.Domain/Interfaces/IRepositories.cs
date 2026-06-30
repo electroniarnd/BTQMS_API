@@ -23,6 +23,7 @@ public interface IUnitOfWork : IDisposable
     IStocktakeRepository Stocktakes { get; }
     IBranchRepository Branches { get; }
     ICategoryRepository Categories { get; }
+    ISizeRepository Sizes { get; }
 }
 
 // ── Generic repository ────────────────────────────────────────────────────────
@@ -33,6 +34,13 @@ public interface IRepository<T> where T : class
     Task AddAsync(T entity, CancellationToken ct = default);
     void Update(T entity);
     void Remove(T entity);
+}
+public interface ISizeRepository
+{
+    Task<Size?> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<IEnumerable<Size>> GetAllAsync(CancellationToken ct = default);
+    Task AddAsync(Size size, CancellationToken ct = default);
+    void Update(Size size);
 }
 public interface ICategoryRepository
 {

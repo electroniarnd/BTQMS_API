@@ -281,6 +281,7 @@ public class ProductService : IProductService
         var product = await _uow.Products.GetByIdAsync(req.ProductId, ct)
             ?? throw new NotFoundException("Product", req.ProductId);
 
+
         string barcode;
         if (!string.IsNullOrWhiteSpace(req.Barcode))
         {
@@ -302,9 +303,66 @@ public class ProductService : IProductService
             barcode = await _barcodeSvc.GenerateAsync(ct);
         }
 
+        // ── Step 1: Resolve CategoryId ─────────────────────────────────────────
+        int sizeId;
+
+        if (req.SizeId.HasValue && req.SizeId > 0)
+        {
+            // SizeId explicitly provided — validate it exists
+            var sizes = await GetSizesAsync(ct);
+            if (!sizes.Any(c => c.SizeId == req.SizeId.Value))
+                throw new NotFoundException("Size", req.SizeId.Value);
+
+            sizeId = req.SizeId.Value;
+        }
+        else if (!string.IsNullOrWhiteSpace(req.SizeLabel))
+        {
+            // Size Label provided — check if it already exists (case-insensitive)
+            var sizes = await GetSizesAsync(ct);
+            var existing = sizes.FirstOrDefault(c =>
+                string.Equals(c.Label, req.SizeLabel.Trim(),
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (existing != null)
+            {
+                // Already exists — use it
+                sizeId = existing.SizeId;
+                _logger.LogInformation(
+                    "Size '{Label}' already exists (Id={Id}) — using existing.",
+                    req.SizeLabel, sizeId);
+            }
+            else
+            {
+                // Does not exist — auto-create it
+                var maxSort = sizes.Any() ? sizes.Max(c => c.SortOrder) : 0;
+                var newSize = new Size();
+                SetProp(newSize, "Label", req.SizeLabel.Trim());
+                SetProp(newSize, "SortOrder", maxSort + 10);
+  
+                await _uow.Sizes.AddAsync(newSize, ct);
+                await _uow.SaveChangesAsync(ct);
+
+                sizeId = newSize.SizeId;
+                _logger.LogInformation(
+                    "Size '{Label}' (Id={Id}) auto-created during product create.",
+                    req.SizeLabel, sizeId);
+
+                await _uow.AuditLog.LogAsync(AuditLog.Create(
+                    "Size.AutoCreate", "Size",
+                    sizeId.ToString(), userId, null, null,
+                    $"Name:{req.SizeLabel}, CreatedWithProduct:{req.SizeLabel}"), ct);
+                await _uow.SaveChangesAsync(ct);
+            }
+        }
+        else
+        {
+            throw new BusinessRuleException(
+                "Either SizeId or SizeLabel must be provided.",
+                "SIZE_REQUIRED");
+        }
         var variant = ProductVariant.Create(
             req.ProductId, req.Color, req.ColorAr ?? "",
-            req.ColorHex, req.SizeId, barcode,
+            req.ColorHex, req.SizeId ?? 1, req.SizeLabel, barcode,
             req.CostPrice, req.SellingPrice,
             (int?)req.MaxDiscountPct, req.ReorderLevel, userId);
 

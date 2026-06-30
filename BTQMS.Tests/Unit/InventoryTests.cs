@@ -226,7 +226,7 @@ public class GRNServiceTests
 
     private static ProductVariant BuildVariant(int id)
     {
-        var v = ProductVariant.Create(1, "Rose", "", null, 1, "2001234567890", 55m, 120m, null, 3, 1);
+        var v = ProductVariant.Create(1, "Rose", "", null, 1,"", "2001234567890", 55m, 120m, null, 3, 1);
         v.GetType().GetProperty("VariantId")!.SetValue(v, id);
         v.GetType().GetProperty("IsActive")!.SetValue(v, true);
         return v;

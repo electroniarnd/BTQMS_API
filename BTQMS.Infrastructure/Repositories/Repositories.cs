@@ -187,6 +187,8 @@ public class UnitOfWork : IUnitOfWork
     private IUserRepository?           _users;
     private IAuditLogRepository?       _auditLog;
     private IBranchRepository? _branches;
+    private ICategoryRepository? _categories;
+    private ISizeRepository? _sizes;
 
     public IProductRepository        Products       => _products       ??= new ProductRepositoryV2(_db);
     public IProductVariantRepository Variants       => _variants       ??= new ProductVariantRepository(_db);
@@ -199,7 +201,14 @@ public class UnitOfWork : IUnitOfWork
     public IUserRepository           Users          => _users          ??= new UserRepository(_db);
     public IAuditLogRepository       AuditLog       => _auditLog       ??= new AuditLogRepository(_db);
     public IBranchRepository Branches => _branches ??= new BranchRepository(_db);
+    private IStocktakeRepository? _stocktakes;
+    public IStocktakeRepository Stocktakes => _stocktakes ??= new StocktakeRepository(_db);
 
+    Domain.Interfaces.IBranchRepository IUnitOfWork.Branches => _branches ??= new BranchRepository(_db);
+
+    public ICategoryRepository Categories => _categories ??= new CategoryRepository(_db);
+
+    public ISizeRepository Sizes => _sizes ??= new SizeRepository(_db);
     public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
         _db.SaveChangesAsync(ct);
 
@@ -231,12 +240,7 @@ public class UnitOfWork : IUnitOfWork
         _transaction?.Dispose();
         _db.Dispose();
     }
-    private IStocktakeRepository? _stocktakes;
-    public IStocktakeRepository Stocktakes => _stocktakes ??= new StocktakeRepository(_db);
 
-    Domain.Interfaces.IBranchRepository IUnitOfWork.Branches => _branches ??= new BranchRepository(_db);
-    private ICategoryRepository? _categories;
-    public ICategoryRepository Categories => _categories ??= new CategoryRepository(_db);
 }
 
 // ── Generic Repository base ───────────────────────────────────────────────────
@@ -518,4 +522,23 @@ public class CategoryRepository : ICategoryRepository
 
     public void Update(Category category) =>
         _db.Categories.Update(category);
+}
+public class SizeRepository : ISizeRepository
+{
+    private readonly BtqmsDbContext _db;
+    public SizeRepository(BtqmsDbContext db) => _db = db;
+
+    public async Task<Size?> GetByIdAsync(int id, CancellationToken ct = default) =>
+        await _db.Sizes.FindAsync(new object[] { id }, ct);
+
+    public async Task<IEnumerable<Size>> GetAllAsync(CancellationToken ct = default) =>
+        await _db.Sizes
+            .OrderBy(c => c.SortOrder)
+            .ToListAsync(ct);
+
+    public async Task AddAsync(Size size, CancellationToken ct = default) =>
+        await _db.Sizes.AddAsync(size, ct);
+
+    public void Update(Size size) =>
+        _db.Sizes.Update(size);
 }

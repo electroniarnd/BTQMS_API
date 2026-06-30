@@ -153,7 +153,7 @@ public class ProductServiceTests
         _stockRepo.Setup(s => s.AddAsync(It.IsAny<StockLevel>(), default)).Returns(Task.CompletedTask);
 
         var req = new BTQMS.Application.DTOs.CreateVariantRequest(
-            1, "Rose", "وردي", "#E91E8C", 3, barcode, 55m, 120m, null, 3);
+            1, "Rose", "وردي", "#E91E8C", 3, "",barcode, 55m, 120m, null, 3);
 
         var result = await _svc.CreateVariantAsync(req, 1);
         result.Barcode.Should().Be(barcode);
@@ -171,7 +171,7 @@ public class ProductServiceTests
         _stockRepo.Setup(s => s.AddAsync(It.IsAny<StockLevel>(), default)).Returns(Task.CompletedTask);
 
         var req = new BTQMS.Application.DTOs.CreateVariantRequest(
-            1, "Rose", "وردي", null, 3, null, 55m, 120m, null, 3); // barcode = null
+            1, "Rose", "وردي", null, 3, "",null, 55m, 120m, null, 3); // barcode = null
 
         var result = await _svc.CreateVariantAsync(req, 1);
         result.Barcode.Should().Be(generated);
@@ -186,7 +186,7 @@ public class ProductServiceTests
         _barcodeSvc.Setup(b => b.IsValidEan13("INVALID")).Returns(false);
 
         var req = new BTQMS.Application.DTOs.CreateVariantRequest(
-            1, "Rose", "", null, 3, "INVALID", 55m, 120m, null, 3);
+            1, "Rose", "", null, 3, "","INVALID", 55m, 120m, null, 3);
 
         var act = async () => await _svc.CreateVariantAsync(req, 1);
         await act.Should().ThrowAsync<BusinessRuleException>()
@@ -203,7 +203,7 @@ public class ProductServiceTests
                     .ReturnsAsync(true);
 
         var req = new BTQMS.Application.DTOs.CreateVariantRequest(
-            1, "Rose", "", null, 3, "4006381333931", 55m, 120m, null, 3);
+            1, "Rose", "", null, 3,"", "4006381333931", 55m, 120m, null, 3);
 
         var act = async () => await _svc.CreateVariantAsync(req, 1);
         await act.Should().ThrowAsync<BusinessRuleException>()
@@ -270,7 +270,7 @@ public class ProductValidatorTests
     public async Task CreateVariant_ValidatesColorHex(string? hex, bool expected)
     {
         var req = new BTQMS.Application.DTOs.CreateVariantRequest(
-            1, "Rose", "", hex, 1, null, 50m, 120m, null, 3);
+            1, "Rose", "", hex, 1, "",null, 50m, 120m, null, 3);
         var result = await _variantValidator.ValidateAsync(req);
         result.IsValid.Should().Be(expected);
     }
@@ -278,7 +278,7 @@ public class ProductValidatorTests
     [Fact]
     public async Task CreateVariant_FailsValidation_WhenSellingPriceZero()
     {
-        var req    = new BTQMS.Application.DTOs.CreateVariantRequest(1, "Rose", "", null, 1, null, 50m, 0m, null, 3);
+        var req    = new BTQMS.Application.DTOs.CreateVariantRequest(1, "Rose", "", null, 1,"", null, 50m, 0m, null, 3);
         var result = await _variantValidator.ValidateAsync(req);
         result.IsValid.Should().BeFalse();
         result.Errors.Should().Contain(e => e.PropertyName == "SellingPrice");
