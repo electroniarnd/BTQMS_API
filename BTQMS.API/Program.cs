@@ -224,6 +224,8 @@ try
     builder.Services.AddScoped<IValidator<CreateUserRequest>, CreateUserValidator>();
     builder.Services.AddScoped<IValidator<ChangePasswordRequest>, ChangePasswordValidator>();
     builder.Services.AddScoped<IValidator<UpdateSystemSettingsRequest>, UpdateSystemSettingsValidator>();
+    //Reports Service
+    builder.Services.AddScoped<IReportsService, ReportsService>();
 
     var app = builder.Build();
 

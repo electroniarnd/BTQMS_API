@@ -193,6 +193,7 @@ public class StockController : BmsBaseController
         Ok();  // TODO: implement
 }
 */
+/*
 // ── Reports controller ────────────────────────────────────────────────────────
 [Route("api/reports")]
 [Authorize(Roles = "Owner,Manager")]
@@ -223,6 +224,7 @@ public class ReportsController : BmsBaseController
         [FromQuery] DateOnly to) =>
         Ok();  // TODO: implement
 }
+*/
 /*
 // ── Customers controller ──────────────────────────────────────────────────────
 [Route("api/customers")]
