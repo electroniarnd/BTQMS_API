@@ -22,4 +22,9 @@ public class CustomerRepositoryV2 : Repository<Customer>, ICustomerRepository
         CancellationToken ct = default) =>
         await _db.Customers
             .FirstOrDefaultAsync(c => c.Phone == phone && c.IsActive, ct);
+    public async Task<IEnumerable<Customer>> GetByPhoneSearchAsync(string phone,    
+    CancellationToken ct = default)
+    {
+        return await _db.Customers.Where(c => c.Phone.Contains(phone) && c.IsActive).ToListAsync(ct);
+    }
 }

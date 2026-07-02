@@ -1,3 +1,8 @@
+{
+  "email": "owner@boutique.sa",
+  "password": "Admin@1234!",
+  "deviceId": "string"
+}
 After 
 update product - descriptionAr not updated
 update variant - color not updated, cost price is copied in selling price
@@ -83,3 +88,68 @@ PruchaseOrder - post - Not updated Notes, submitted date, created date
   ]
 }
 
+//sizes
+https://localhost:65323/api/products/sizes
+{
+    "success": true,
+    "data": [
+        {
+            "sizeId": 1,
+            "label": "XS",
+            "scaleName": "Standard",
+            "sortOrder": 1
+        },
+        {
+            "sizeId": 2,
+            "label": "S",
+            "scaleName": "Standard",
+            "sortOrder": 2
+        },
+        {
+            "sizeId": 3,
+            "label": "M",
+            "scaleName": "Standard",
+            "sortOrder": 3
+        },
+        {
+            "sizeId": 4,
+            "label": "L",
+            "scaleName": "Standard",
+            "sortOrder": 4
+        },
+        {
+            "sizeId": 5,
+            "label": "XL",
+            "scaleName": "Standard",
+            "sortOrder": 5
+        },
+        {
+            "sizeId": 6,
+            "label": "XXL",
+            "scaleName": "Standard",
+            "sortOrder": 6
+        },
+        {
+            "sizeId": 7,
+            "label": "XXXL",
+            "scaleName": "Standard",
+            "sortOrder": 7
+        }
+    ],
+    "error": null,
+    "timestamp": "2026-06-24T15:33:58.1907314Z"
+}
+{
+    "productId": 9,
+    "color": "Magenta",
+    "colorAr": "Magenta#",
+    "colorHex": "#bc3838",
+    "size": "A3",
+    "barcode": "3000201371234",
+    "costPrice": 175,
+    "sellingPrice": 199,
+    "maxDiscountPct": 2,
+    "reorderLevel": 1,
+    "isActive": true,
+    "sizeId": null
+}

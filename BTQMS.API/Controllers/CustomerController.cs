@@ -38,8 +38,8 @@ public class CustomersControllerV2 : BmsBaseController
     [HttpGet("by-phone/{phone}")]
     public async Task<IActionResult> GetByPhone(string phone, CancellationToken ct)
     {
-        var result = await _customerSvc.GetByPhoneAsync(phone, ct);
-        return Ok(ApiResponse<CustomerDto>.Ok(result));
+        var result = await _customerSvc.GetByPhoneSearchAsync(phone, ct);
+        return Ok(ApiResponse<IEnumerable<CustomerDto>>.Ok(result));
     }
 
     /// <summary>

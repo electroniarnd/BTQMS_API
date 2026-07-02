@@ -19,7 +19,7 @@ public record RefreshTokenRequest(string RefreshToken);
 // ── User DTOs ─────────────────────────────────────────────────────────────────
 public record UserDto(int UserId, string FullName, string FullNameAr,
     string Email, string Role, int BranchId);
-
+/*
 // ── Product DTOs (Sprint 0 simple versions — replaced by Sprint 1 versions in ProductDtos.cs) ──
 // ProductDto kept for any legacy references
 public record ProductDto(int ProductId, string Name, string NameAr,
@@ -30,7 +30,6 @@ public record VariantDto(int VariantId, int ProductId, string ProductName,
     string Color, string ColorAr, string? ColorHex, string Size,
     string Barcode, decimal SellingPrice, decimal? MaxDiscountPct,
     int ReorderLevel, int QtyAvailable, bool IsActive);
-/*
 // ── POS / Transaction DTOs ────────────────────────────────────────────────────
 public record CartLineRequest(int VariantId, int Qty, decimal DiscountPct);
 public record CreateTransactionRequest(int BranchId, int CashierId,
@@ -115,7 +114,7 @@ public record CustomerLoyaltyDto(
 );
 
 public record RedeemPointsRequest(int Points);
-
+/*
 // ── Variant list DTO (flat — for POS grid and variant list endpoints) ─────────
 public record VariantListDto(
     int VariantId,
@@ -139,3 +138,4 @@ public record VariantListDto(
     string StockStatus,       // OK | Low | Out
     bool IsActive
 );
+*/

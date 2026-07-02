@@ -12,6 +12,7 @@ public interface ICustomerService
     Task<PagedResult<CustomerDto>> GetAllAsync(string? search, int page, int pageSize, CancellationToken ct = default);
     Task<CustomerDto>              GetByIdAsync(int customerId, CancellationToken ct = default);
     Task<CustomerDto>              GetByPhoneAsync(string phone, CancellationToken ct = default);
+    Task<IEnumerable<CustomerDto>>               GetByPhoneSearchAsync(string phone, CancellationToken ct = default);
     Task<CustomerDto>              CreateAsync(CreateCustomerRequest req, CancellationToken ct = default);
     Task<CustomerDto>              UpdateAsync(int customerId, UpdateCustomerRequest req, CancellationToken ct = default);
     Task<CustomerLoyaltyDto>       GetLoyaltyAsync(int customerId, CancellationToken ct = default);
@@ -79,6 +80,20 @@ public class CustomerService : ICustomerService
         var c = await _uow.Customers.GetByPhoneAsync(phone, ct)
             ?? throw new NotFoundException("Customer", phone);
         return MapToDto(c);
+    }
+    public async Task<IEnumerable<CustomerDto>> GetByPhoneSearchAsync(string phone,
+    CancellationToken ct = default)
+    {
+        var c = await _uow.Customers.GetByPhoneSearchAsync(phone, ct)
+            ?? throw new NotFoundException("Customer", phone);
+
+        var dtos = new List<CustomerDto>();
+        foreach (var a in c)
+        {
+            dtos.Add(MapToListDto(a));
+        }
+
+        return dtos;
     }
 
     // ── CREATE ────────────────────────────────────────────────────────────────
@@ -166,7 +181,8 @@ public class CustomerService : ICustomerService
     private static CustomerDto MapToDto(Customer c) =>
         new(c.CustomerId, c.FullName, c.FullNameAr, c.Phone, c.Email,
             c.LoyaltyPoints, c.TotalSpend);
-
+    private static CustomerDto MapToListDto(Customer c) =>
+    new(c.CustomerId,c.FullName,c.FullNameAr, c.Phone, c.Email,c.LoyaltyPoints, c.TotalSpend);
     private static CustomerLoyaltyDto MapToLoyaltyDto(Customer c) =>
         new(c.CustomerId, c.FullName, c.FullNameAr, c.Phone,
             c.LoyaltyPoints,

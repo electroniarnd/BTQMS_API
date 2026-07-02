@@ -93,6 +93,7 @@ public interface ITransactionRepository : IRepository<Transaction>
 public interface ICustomerRepository : IRepository<Customer>
 {
     Task<Customer?> GetByPhoneAsync(string phone, CancellationToken ct = default);
+    Task<IEnumerable<Customer>?> GetByPhoneSearchAsync(string phone, CancellationToken ct = default);
 }
 
 // ── Supplier / PO / GRN ───────────────────────────────────────────────────────

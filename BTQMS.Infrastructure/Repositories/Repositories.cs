@@ -194,7 +194,7 @@ public class UnitOfWork : IUnitOfWork
     public IProductVariantRepository Variants       => _variants       ??= new ProductVariantRepository(_db);
     public IStockRepository          Stock          => _stock          ??= new StockRepository(_db);
     public ITransactionRepository    Transactions   => _transactions   ??= new TransactionRepository(_db);
-    public ICustomerRepository       Customers      => _customers      ??= new CustomerRepository(_db);
+    public ICustomerRepository       Customers      => _customers      ??= new CustomerRepositoryV2(_db);
     public ISupplierRepository       Suppliers      => _suppliers      ??= new SupplierRepository(_db);
     public IPurchaseOrderRepository  PurchaseOrders => _purchaseOrders ??= new PurchaseOrderRepository(_db);
     public IGRNRepository            GRNs           => _grns           ??= new GRNRepository(_db);
@@ -389,14 +389,6 @@ public class TransactionRepository : Repository<Transaction>, ITransactionReposi
                         t.CreatedAt >= from && t.CreatedAt <= to)
             .OrderByDescending(t => t.CreatedAt)
             .ToListAsync(ct);
-}
-
-public class CustomerRepository : Repository<Customer>, ICustomerRepository
-{
-    public CustomerRepository(BtqmsDbContext db) : base(db) { }
-
-    public async Task<Customer?> GetByPhoneAsync(string phone, CancellationToken ct = default) =>
-        await _db.Customers.FirstOrDefaultAsync(c => c.Phone == phone, ct);
 }
 
 public class SupplierRepository      : Repository<Supplier>,      ISupplierRepository      
