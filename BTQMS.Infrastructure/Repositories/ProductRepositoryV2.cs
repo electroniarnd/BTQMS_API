@@ -129,6 +129,13 @@ public class ProductVariantRepositoryV2 : Repository<ProductVariant>,
 {
     public ProductVariantRepositoryV2(BtqmsDbContext db) : base(db) { }
 
+    public async Task<ProductVariant?> GetByIdAsync(int id,
+    CancellationToken ct = default) =>
+    await _db.ProductVariants
+        .Include(v => v.Product).ThenInclude(p => p!.Category)
+        .Include(v => v.Size)
+        .Include(v => v.Stock)
+        .FirstOrDefaultAsync(v => v.VariantId == id && !v.IsDeleted, ct);
     public async Task<ProductVariant?> GetByBarcodeAsync(string barcode,
         CancellationToken ct = default) =>
         await _db.ProductVariants

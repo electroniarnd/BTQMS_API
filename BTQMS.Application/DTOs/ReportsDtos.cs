@@ -180,7 +180,7 @@ public record TopCustomerDto(
     string  FullName,
     string  Phone,
     int     TransactionCount,
-    decimal TotalSpend,
+    decimal TotalSpent,
     int     LoyaltyPoints,
     DateTime? LastPurchaseAt
 );

@@ -61,6 +61,7 @@ public interface IProductRepository : IRepository<Product>
 
 public interface IProductVariantRepository : IRepository<ProductVariant>
 {
+    Task<ProductVariant?> GetByIdAsync(int id, CancellationToken ct = default);
     Task<ProductVariant?> GetByBarcodeAsync(string barcode, CancellationToken ct = default);
     Task<ProductVariant?> GetWithStockAsync(int variantId, int branchId, CancellationToken ct = default);
     Task<IEnumerable<ProductVariant>> GetLowStockAsync(int branchId, CancellationToken ct = default);

@@ -191,7 +191,7 @@ public class UnitOfWork : IUnitOfWork
     private ISizeRepository? _sizes;
 
     public IProductRepository        Products       => _products       ??= new ProductRepositoryV2(_db);
-    public IProductVariantRepository Variants       => _variants       ??= new ProductVariantRepository(_db);
+    public IProductVariantRepository Variants       => _variants       ??= new ProductVariantRepositoryV2(_db);
     public IStockRepository          Stock          => _stock          ??= new StockRepository(_db);
     public ITransactionRepository    Transactions   => _transactions   ??= new TransactionRepository(_db);
     public ICustomerRepository       Customers      => _customers      ??= new CustomerRepositoryV2(_db);
@@ -266,9 +266,9 @@ public abstract class Repository<T> : BTQMS.Domain.Interfaces.IRepository<T> whe
 //using BTQMS.Domain.Entities;
 //using BTQMS.Domain.Interfaces;
 
-public class ProductRepository : Repository<Product>, IProductRepository
+public class ProductRepositoryxxx : Repository<Product>, IProductRepository
 {
-    public ProductRepository(BtqmsDbContext db) : base(db) { }
+    public ProductRepositoryxxx(BtqmsDbContext db) : base(db) { }
 
     public async Task<Product?> GetWithVariantsAsync(int id, CancellationToken ct = default) =>
         await _db.Products.Include(p => p.Variants)
@@ -299,9 +299,9 @@ public class ProductRepository : Repository<Product>, IProductRepository
             .ToListAsync(ct);
 }
 
-public class ProductVariantRepository : Repository<ProductVariant>, IProductVariantRepository
+public class ProductVariantRepositoryxxx : Repository<ProductVariant>, IProductVariantRepository
 {
-    public ProductVariantRepository(BtqmsDbContext db) : base(db) { }
+    public ProductVariantRepositoryxxx(BtqmsDbContext db) : base(db) { }
 
     public async Task<ProductVariant?> GetByBarcodeAsync(string barcode,
         CancellationToken ct = default) =>

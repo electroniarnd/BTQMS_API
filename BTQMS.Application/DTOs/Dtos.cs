@@ -87,7 +87,7 @@ public record TopProductDto(int VariantId, string Name, int QtySold, decimal Rev
 
 // ── Customer / Loyalty DTOs ───────────────────────────────────────────────────
 public record CustomerDto(int CustomerId, string FullName, string FullNameAr, string Phone,
-    string? Email, int LoyaltyPoints, decimal TotalSpend);
+    string? Email, int LoyaltyPoints, decimal TotalSpent);
 
 public record CreateCustomerRequest(string FullName, string FullNameAr, string Phone, string? Email);
 
@@ -110,7 +110,7 @@ public record CustomerLoyaltyDto(
     int LoyaltyPoints,
     decimal PointsValueSAR,   // LoyaltyPoints / 100 * 10
     DateTime? PointsExpiry,
-    decimal TotalSpend
+    decimal TotalSpent
 );
 
 public record RedeemPointsRequest(int Points);
