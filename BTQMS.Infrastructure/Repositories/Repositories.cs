@@ -189,6 +189,7 @@ public class UnitOfWork : IUnitOfWork
     private IBranchRepository? _branches;
     private ICategoryRepository? _categories;
     private ISizeRepository? _sizes;
+    private IProductImageRepository? _productImages;
 
     public IProductRepository        Products       => _products       ??= new ProductRepositoryV2(_db);
     public IProductVariantRepository Variants       => _variants       ??= new ProductVariantRepositoryV2(_db);
@@ -209,6 +210,9 @@ public class UnitOfWork : IUnitOfWork
     public ICategoryRepository Categories => _categories ??= new CategoryRepository(_db);
 
     public ISizeRepository Sizes => _sizes ??= new SizeRepository(_db);
+
+    public IProductImageRepository ProductImages => _productImages ??= new ProductImageRepository(_db);
+
     public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
         _db.SaveChangesAsync(ct);
 

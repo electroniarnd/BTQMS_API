@@ -29,7 +29,7 @@ public class BtqmsDbContext : DbContext
     public DbSet<StocktakeSession> StocktakeSessions => Set<StocktakeSession>();
     public DbSet<StocktakeLine> StocktakeLines => Set<StocktakeLine>();
 
-
+    public DbSet<ProductVariantImage> ProductVariantImages => Set<ProductVariantImage>();
     protected override void OnModelCreating(ModelBuilder mb)
     {
         base.OnModelCreating(mb);

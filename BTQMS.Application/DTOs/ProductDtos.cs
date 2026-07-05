@@ -34,22 +34,24 @@ public record ProductDetailDto(
 );
 
 public record VariantDetailDto(
-    int      VariantId,
-    int      ProductId,
-    string   Color,
-    string   ColorAr,
-    string?  ColorHex,
-    string   SizeLabel,
-    int      SizeId,
-    string   Barcode,
-    decimal  CostPrice,       // Visible to Manager/Owner only
-    decimal  SellingPrice,
+    int VariantId,
+    int ProductId,
+    string Color,
+    string ColorAr,
+    string? ColorHex,
+    string Size,
+    int SizeId,
+    string Barcode,
+    decimal CostPrice,
+    decimal SellingPrice,
     decimal? MaxDiscountPct,
-    int      ReorderLevel,
-    int      QtyOnHand,
-    int      QtyAvailable,
-    string   StockStatus,     // OK | Low | Out
-    bool     IsActive
+    int ReorderLevel,
+    int QtyOnHand,
+    int QtyAvailable,
+    string StockStatus,
+    bool IsActive,
+    int ImageCount,           // ← ADD
+    string? PrimaryImageUrl       // ← ADD
 );
 
 public record CategoryDto(int CategoryId, string Name, string NameAr, int SortOrder);

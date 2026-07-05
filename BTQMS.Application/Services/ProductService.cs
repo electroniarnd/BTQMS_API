@@ -112,7 +112,8 @@ public class ProductService : IProductService
                 $"Variant '{barcode}' is not available for sale.", "VARIANT_INACTIVE");
 
         var stock = await _uow.Stock.GetAsync(variant.VariantId, branchId, ct);
-        return MapToVariantDto(variant, stock, variant.Size?.Label ?? "", true);
+        return await MapToVariantDtoAsync(variant, stock, variant.Size?.Label ?? "", true, ct);
+
     }
 
     // ── CREATE PRODUCT ────────────────────────────────────────────────────────
@@ -383,7 +384,7 @@ public class ProductService : IProductService
             "Variant {Barcode} created for product {ProductId} by user {UserId}",
             barcode, req.ProductId, userId);
 
-        return MapToVariantDto(variant, stock, "", true);
+        return await MapToVariantDtoAsync(variant, stock, "", true, ct);
     }
 
     // ── UPDATE VARIANT ────────────────────────────────────────────────────────
@@ -408,7 +409,7 @@ public class ProductService : IProductService
         await _uow.SaveChangesAsync(ct);
 
         var stock = await _uow.Stock.GetAsync(variantId, 1, ct);
-        return MapToVariantDto(variant, stock, "", true);
+        return await MapToVariantDtoAsync(variant, stock, "", true, ct);
     }
 
     // ── DEACTIVATE VARIANT ────────────────────────────────────────────────────
@@ -449,7 +450,7 @@ public class ProductService : IProductService
         var variant = await _uow.Variants.GetByIdAsync(variantId, ct)
             ?? throw new NotFoundException("ProductVariant", variantId);
         var stock = await _uow.Stock.GetAsync(variantId, 1, ct);
-        return MapToVariantDto(variant, stock, variant.Size?.Label ?? "", includeCost);
+        return await MapToVariantDtoAsync(variant, stock, variant.Size?.Label ?? "", includeCost, ct);
     }
 
     // ── GET ALL VARIANTS (paged flat list) ────────────────────────────────────
@@ -482,7 +483,7 @@ public class ProductService : IProductService
                         continue;
                 }
                 var stock = await _uow.Stock.GetAsync(v.VariantId, 1, ct);
-                allVariants.Add(MapToVariantDto(v, stock, v.Size?.Label ?? "", includeCost));
+                allVariants.Add(await MapToVariantDtoAsync(v, stock, v.Size?.Label ?? "", includeCost, ct));
             }
         }
 
@@ -508,7 +509,7 @@ public class ProductService : IProductService
         foreach (var v in full.Variants)
         {
             var stock = await _uow.Stock.GetAsync(v.VariantId, 1, ct);
-            variantDtos.Add(MapToVariantDto(v, stock, v.Size?.Label ?? "", includeCost));
+            variantDtos.Add(await MapToVariantDtoAsync(v, stock, v.Size?.Label ?? "", includeCost, ct));
         }
 
         return new ProductDetailDto(
@@ -518,12 +519,20 @@ public class ProductService : IProductService
             full.Season, full.Tags, full.IsActive, variantDtos);
     }
 
-    private static VariantDetailDto MapToVariantDto(
-        ProductVariant v, StockLevel? stock, string sizeLabel, bool includeCost)
+    private async Task<VariantDetailDto> MapToVariantDtoAsync(
+        ProductVariant v, StockLevel? stock, string sizeLabel,
+        bool includeCost, CancellationToken ct= default)
     {
-        var qty    = stock?.QtyAvailable ?? 0;
-        var onHand = stock?.QtyOnHand    ?? 0;
+        var qty = stock?.QtyAvailable ?? 0;
+        var onHand = stock?.QtyOnHand ?? 0;
         var status = qty == 0 ? "Out" : qty <= v.ReorderLevel ? "Low" : "OK";
+
+        // Load images
+        var images = await _uow.ProductImages.GetByVariantAsync(v.VariantId, ct);
+        var imageList = images.OrderBy(i => i.SortOrder).ToList();
+        var imageCount = imageList.Count;
+        var primaryUrl = imageList.FirstOrDefault(i => i.IsPrimary)?.BlobUrl
+                      ?? imageList.FirstOrDefault()?.BlobUrl;
 
         return new VariantDetailDto(
             v.VariantId, v.ProductId,
@@ -535,6 +544,8 @@ public class ProductService : IProductService
             v.MaxDiscountPct,
             v.ReorderLevel,
             onHand, qty, status,
-            v.IsActive);
+            v.IsActive,
+            imageCount,        // ← ADD
+            primaryUrl);       // ← ADD
     }
 }

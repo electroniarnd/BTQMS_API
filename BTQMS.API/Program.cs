@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -89,6 +90,7 @@ try
     builder.Services.AddCors(opts => opts.AddPolicy("BtqmsCors", policy =>
         policy.WithOrigins(
                 "http://localhost:3000",   // React dev server
+                "http://localhost:5001",   // React dev server
                 "https://boutique.sa")     // Production domain
               .AllowAnyHeader()
               .AllowAnyMethod()
@@ -226,8 +228,31 @@ try
     builder.Services.AddScoped<IValidator<UpdateSystemSettingsRequest>, UpdateSystemSettingsValidator>();
     //Reports Service
     builder.Services.AddScoped<IReportsService, ReportsService>();
-
+    // Product Images
+    builder.Services.AddScoped<IProductImageService, ProductImageService>();
+   // builder.Services.AddScoped<IBlobStorageService, AzureBlobStorageService>();
+    builder.Services.AddScoped<IProductImageRepository, ProductImageRepository>();
+    builder.Services.AddScoped<IBlobStorageService, LocalStorageService>();
     var app = builder.Build();
+
+
+    // Serve variant images from local/network drive
+    var imagesPath = builder.Configuration["LocalStorage:ImagesPath"]!;
+    if (!Directory.Exists(imagesPath))
+        Directory.CreateDirectory(imagesPath);
+
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(imagesPath),
+        RequestPath = "/images",
+        OnPrepareResponse = ctx =>
+        {
+            ctx.Context.Response.Headers.Append(
+                "Access-Control-Allow-Origin", "*");
+            ctx.Context.Response.Headers.Append(
+                "Cache-Control", "public, max-age=86400");
+        }
+    });
 
     // ── Auto-migrate on startup (dev/staging only) ────────────────────────────
     if (app.Environment.IsDevelopment() || app.Environment.IsStaging())

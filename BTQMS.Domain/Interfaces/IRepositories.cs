@@ -24,6 +24,7 @@ public interface IUnitOfWork : IDisposable
     IBranchRepository Branches { get; }
     ICategoryRepository Categories { get; }
     ISizeRepository Sizes { get; }
+    IProductImageRepository ProductImages { get; }
 }
 
 // ── Generic repository ────────────────────────────────────────────────────────

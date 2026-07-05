@@ -183,7 +183,32 @@ public class ProductVariant : BaseEntity
 
     public void Deactivate(int userId) { IsActive = false; Touch(userId); }
 }
+public class ProductVariantImage
+{
+    public int ImageId { get; private set; }
+    public int VariantId { get; private set; }
+    public string BlobUrl { get; private set; } = "";
+    public string BlobName { get; private set; } = "";   // for deletion
+    public int SortOrder { get; private set; }
+    public bool IsPrimary { get; private set; }
+    public DateTime UploadedAt { get; private set; } = DateTime.UtcNow;
+    public int UploadedBy { get; private set; }
 
+    public static ProductVariantImage Create(int variantId, string blobUrl,
+        string blobName, int sortOrder, bool isPrimary, int uploadedBy) =>
+        new()
+        {
+            VariantId = variantId,
+            BlobUrl = blobUrl,
+            BlobName = blobName,
+            SortOrder = sortOrder,
+            IsPrimary = isPrimary,
+            UploadedBy = uploadedBy
+        };
+
+    public void SetPrimary(bool isPrimary) => IsPrimary = isPrimary;
+    public void UpdateSortOrder(int sortOrder) => SortOrder = sortOrder;
+}
 // ── StockLevel ────────────────────────────────────────────────────────────────
 public class StockLevel
 {
