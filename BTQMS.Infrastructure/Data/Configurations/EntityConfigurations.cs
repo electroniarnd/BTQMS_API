@@ -206,3 +206,13 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         b.HasIndex(a => new { a.EntityType, a.EntityId });
     }
 }
+    public class SystemSettingConfiguration : IEntityTypeConfiguration<SystemSetting>
+    {
+        public void Configure(EntityTypeBuilder<SystemSetting> b)
+        {
+            b.ToTable("SystemSettings");
+            b.HasKey(s => s.SettingKey);
+            b.Property(s => s.SettingKey).HasMaxLength(100).IsRequired();
+            b.Property(s => s.SettingValue).HasMaxLength(2000);
+        }
+    }

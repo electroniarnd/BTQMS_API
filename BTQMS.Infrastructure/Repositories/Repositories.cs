@@ -190,6 +190,7 @@ public class UnitOfWork : IUnitOfWork
     private ICategoryRepository? _categories;
     private ISizeRepository? _sizes;
     private IProductImageRepository? _productImages;
+    private ISystemSettingsRepository? _settings;
 
     public IProductRepository        Products       => _products       ??= new ProductRepositoryV2(_db);
     public IProductVariantRepository Variants       => _variants       ??= new ProductVariantRepositoryV2(_db);
@@ -212,7 +213,7 @@ public class UnitOfWork : IUnitOfWork
     public ISizeRepository Sizes => _sizes ??= new SizeRepository(_db);
 
     public IProductImageRepository ProductImages => _productImages ??= new ProductImageRepository(_db);
-
+    public ISystemSettingsRepository Settings =>  _settings ??= new SystemSettingsRepository(_db);
     public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
         _db.SaveChangesAsync(ct);
 
@@ -537,4 +538,51 @@ public class SizeRepository : ISizeRepository
 
     public void Update(Size size) =>
         _db.Sizes.Update(size);
+}
+
+// ── SystemSettingsRepository ──────────────────────────────────────────────────
+public class SystemSettingsRepository : ISystemSettingsRepository
+{
+    private readonly BtqmsDbContext _db;
+
+    public SystemSettingsRepository(BtqmsDbContext db) => _db = db;
+
+    public async Task<string?> GetValueAsync(string key, CancellationToken ct = default)
+    {
+        var setting = await _db.SystemSettings
+            .FirstOrDefaultAsync(s => s.SettingKey == key, ct);
+        return setting?.SettingValue;
+    }
+
+    public async Task<Dictionary<string, string?>> GetAllAsync(
+        CancellationToken ct = default)
+    {
+        var settings = await _db.SystemSettings.ToListAsync(ct);
+        return settings.ToDictionary(s => s.SettingKey, s => s.SettingValue);
+    }
+
+    public async Task SetValueAsync(string key, string? value,
+        int updatedBy, CancellationToken ct = default)
+    {
+        var setting = await _db.SystemSettings
+            .FirstOrDefaultAsync(s => s.SettingKey == key, ct);
+
+        if (setting == null)
+        {
+            await _db.SystemSettings.AddAsync(
+                SystemSetting.Create(key, value, updatedBy), ct);
+        }
+        else
+        {
+            setting.Update(value, updatedBy);
+            _db.SystemSettings.Update(setting);
+        }
+    }
+
+    public async Task SetManyAsync(Dictionary<string, string?> settings,
+        int updatedBy, CancellationToken ct = default)
+    {
+        foreach (var kv in settings)
+            await SetValueAsync(kv.Key, kv.Value, updatedBy, ct);
+    }
 }

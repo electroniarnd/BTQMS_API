@@ -25,6 +25,7 @@ public interface IUnitOfWork : IDisposable
     ICategoryRepository Categories { get; }
     ISizeRepository Sizes { get; }
     IProductImageRepository ProductImages { get; }
+    ISystemSettingsRepository Settings { get; }
 }
 
 // ── Generic repository ────────────────────────────────────────────────────────
@@ -151,4 +152,11 @@ public interface IStocktakeRepository
 }
 public interface IBranchRepository : IRepository<Branch>
 {
+}
+public interface ISystemSettingsRepository
+{
+    Task<string?> GetValueAsync(string key, CancellationToken ct = default);
+    Task<Dictionary<string, string?>> GetAllAsync(CancellationToken ct = default);
+    Task SetValueAsync(string key, string? value, int updatedBy, CancellationToken ct = default);
+    Task SetManyAsync(Dictionary<string, string?> settings, int updatedBy, CancellationToken ct = default);
 }

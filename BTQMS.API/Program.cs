@@ -214,7 +214,7 @@ try
 
     // Sprint 6 — Users, Settings, AuditLog
     builder.Services.AddScoped<IUserService, UserService>();
-    builder.Services.AddScoped<ISettingsService, SettingsService>();
+ //   builder.Services.AddScoped<ISettingsService, SettingsService>();
     builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 
     // Repositories
@@ -233,6 +233,10 @@ try
    // builder.Services.AddScoped<IBlobStorageService, AzureBlobStorageService>();
     builder.Services.AddScoped<IProductImageRepository, ProductImageRepository>();
     builder.Services.AddScoped<IBlobStorageService, LocalStorageService>();
+
+    //System Settings Service V2
+    builder.Services.AddScoped<ISettingsService, SettingsServiceV2>();
+
     var app = builder.Build();
 
 
