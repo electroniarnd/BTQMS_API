@@ -1,4 +1,5 @@
 using BTQMS.Domain.Entities;
+using BTQMS.Domain.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace BTQMS.Infrastructure.Data;
@@ -31,6 +32,7 @@ public class BtqmsDbContext : DbContext
 
     public DbSet<ProductVariantImage> ProductVariantImages => Set<ProductVariantImage>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+    public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {

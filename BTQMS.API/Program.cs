@@ -202,8 +202,7 @@ try
     builder.Services.AddScoped<IReceiptAppService, ReceiptAppService>();
     builder.Services.AddScoped<IQrImageService, QrImageService>();
     builder.Services.AddScoped<ReceiptPdfGenerator>();
-    builder.Services.AddScoped<IEmailService, AzureEmailService>();
-
+  
     // Payment Gateway — Phase 1 uses manual terminal entry
     // (Q7: acquiring bank still TBD — swap IPaymentGatewayProvider once selected)
     builder.Services.AddScoped<IPaymentGatewayService, PaymentGatewayService>();
@@ -237,6 +236,29 @@ try
     //System Settings Service V2
     builder.Services.AddScoped<ISettingsService, SettingsServiceV2>();
 
+        // Notifications
+    builder.Services.AddScoped<INotificationService, NotificationService>();
+
+    // Register all providers — IEnumerable<INotificationProvider> is auto-resolved
+    //For Azure email service, uncomment the following lines
+    //    builder.Services.AddScoped<IEmailService, AzureEmailService>();
+    //    builder.Services.AddScoped<INotificationProvider, EmailNotificationProvider>();
+    builder.Services.AddScoped<IEmailService, SmtpEmailService>();
+    builder.Services.AddScoped<SmtpEmailService>();   // also register directly for injection
+    builder.Services.AddScoped<INotificationProvider, SmtpEmailNotificationProvider>();
+
+    builder.Services.AddScoped<INotificationProvider, SMSNotificationProvider>();
+    builder.Services.AddScoped<INotificationProvider, WhatsAppNotificationProvider>();
+
+    // HttpClient for Taqnyat SMS
+    builder.Services.AddHttpClient("Taqnyat", client =>
+    {
+        client.BaseAddress = new Uri("https://api.taqnyat.sa/");
+        client.Timeout = TimeSpan.FromSeconds(10);
+    });
+
+    // Notification log repository
+    builder.Services.AddScoped<INotificationLogRepository, NotificationLogRepository>();
     var app = builder.Build();
 
 

@@ -3,6 +3,7 @@ using BTQMS.Domain.Entities;
 using BTQMS.Domain.Enums;
 using BTQMS.Domain.Exceptions;
 using BTQMS.Domain.Interfaces;
+using BTQMS.Domain.Notifications;
 using Microsoft.Extensions.Logging;
 
 namespace BTQMS.Application.Services;
@@ -392,4 +393,19 @@ public interface IReceiptService
         CancellationToken ct = default);
     Task SendEmailAsync(string receiptNumber, string toEmail,
         CancellationToken ct = default);
+}
+// ── Notification Provider Interface ──────────────────────────────────────────
+// Each channel implements this — Email, SMS, WhatsApp etc.
+public interface INotificationProvider
+{
+    NotificationChannel Channel { get; }
+    bool IsEnabled { get; }
+    Task<ChannelResult> SendAsync(NotificationRequest request, CancellationToken ct = default);
+}
+// ── Receipt Application Service ───────────────────────────────────────────────
+public interface IReceiptAppService
+{
+    Task<ReceiptDto> GetReceiptAsync(string receiptNumber, CancellationToken ct = default);
+    Task<byte[]> GetReceiptPdfAsync(string receiptNumber, CancellationToken ct = default);
+    Task<ReceiptSendResultDto> SendReceiptAsync(SendReceiptRequest req, CancellationToken ct = default);
 }

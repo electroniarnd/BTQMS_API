@@ -1,4 +1,5 @@
 using BTQMS.Domain.Entities;
+using BTQMS.Domain.Notifications;
 using System.Threading.Tasks;
 
 namespace BTQMS.Domain.Interfaces;
@@ -26,6 +27,8 @@ public interface IUnitOfWork : IDisposable
     ISizeRepository Sizes { get; }
     IProductImageRepository ProductImages { get; }
     ISystemSettingsRepository Settings { get; }
+    INotificationLogRepository NotificationLogs { get; }
+
 }
 
 // ── Generic repository ────────────────────────────────────────────────────────
@@ -159,4 +162,11 @@ public interface ISystemSettingsRepository
     Task<Dictionary<string, string?>> GetAllAsync(CancellationToken ct = default);
     Task SetValueAsync(string key, string? value, int updatedBy, CancellationToken ct = default);
     Task SetManyAsync(Dictionary<string, string?> settings, int updatedBy, CancellationToken ct = default);
+}
+// ── INotificationLogRepository ────────────────────────────────────────────────
+public interface INotificationLogRepository
+{
+    Task LogAsync(NotificationLog log, CancellationToken ct = default);
+    Task<IEnumerable<NotificationLog>> GetByTxnIdAsync(int txnId, CancellationToken ct = default);
+    Task<IEnumerable<NotificationLog>> GetRecentAsync(int take = 50, CancellationToken ct = default);
 }

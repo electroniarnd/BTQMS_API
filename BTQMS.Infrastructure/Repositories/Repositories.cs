@@ -3,6 +3,7 @@ using BTQMS.Application.Services;
 using BTQMS.Domain.Entities;
 using BTQMS.Domain.Exceptions;
 using BTQMS.Domain.Interfaces;
+using BTQMS.Domain.Notifications;
 using BTQMS.Infrastructure.Data;
 using BTQMS.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -191,6 +192,7 @@ public class UnitOfWork : IUnitOfWork
     private ISizeRepository? _sizes;
     private IProductImageRepository? _productImages;
     private ISystemSettingsRepository? _settings;
+    private INotificationLogRepository? _notificationLogs;
 
     public IProductRepository        Products       => _products       ??= new ProductRepositoryV2(_db);
     public IProductVariantRepository Variants       => _variants       ??= new ProductVariantRepositoryV2(_db);
@@ -214,9 +216,8 @@ public class UnitOfWork : IUnitOfWork
 
     public IProductImageRepository ProductImages => _productImages ??= new ProductImageRepository(_db);
     public ISystemSettingsRepository Settings =>  _settings ??= new SystemSettingsRepository(_db);
-    public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
-        _db.SaveChangesAsync(ct);
-
+    public Task<int> SaveChangesAsync(CancellationToken ct = default) =>  _db.SaveChangesAsync(ct);
+    public INotificationLogRepository NotificationLogs =>  _notificationLogs ??= new NotificationLogRepository(_db);
     public async Task BeginTransactionAsync() =>
         _transaction = await _db.Database.BeginTransactionAsync();
 
@@ -585,4 +586,29 @@ public class SystemSettingsRepository : ISystemSettingsRepository
         foreach (var kv in settings)
             await SetValueAsync(kv.Key, kv.Value, updatedBy, ct);
     }
+}
+
+// ── NotificationLogRepository ─────────────────────────────────────────────────
+public class NotificationLogRepository : INotificationLogRepository
+{
+    private readonly BtqmsDbContext _db;
+
+    public NotificationLogRepository(BtqmsDbContext db) => _db = db;
+
+    public async Task LogAsync(NotificationLog log, CancellationToken ct = default) =>
+        await _db.NotificationLogs.AddAsync(log, ct);
+
+    public async Task<IEnumerable<NotificationLog>> GetByTxnIdAsync(int txnId,
+        CancellationToken ct = default) =>
+        await _db.NotificationLogs
+            .Where(l => l.RelatedTxnId == txnId)
+            .OrderByDescending(l => l.CreatedAt)
+            .ToListAsync(ct);
+
+    public async Task<IEnumerable<NotificationLog>> GetRecentAsync(int take = 50,
+        CancellationToken ct = default) =>
+        await _db.NotificationLogs
+            .OrderByDescending(l => l.CreatedAt)
+            .Take(take)
+            .ToListAsync(ct);
 }

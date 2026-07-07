@@ -8,13 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BTQMS.Infrastructure.Services;
 
-// ── Receipt Application Service ───────────────────────────────────────────────
-public interface IReceiptAppService
-{
-    Task<ReceiptDto>            GetReceiptAsync(string receiptNumber, CancellationToken ct = default);
-    Task<byte[]>                GetReceiptPdfAsync(string receiptNumber, CancellationToken ct = default);
-    Task<ReceiptSendResultDto>  SendReceiptAsync(SendReceiptRequest req, CancellationToken ct = default);
-}
+
 
 public class ReceiptAppService : IReceiptAppService
 {

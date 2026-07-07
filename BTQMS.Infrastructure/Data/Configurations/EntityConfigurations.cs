@@ -1,4 +1,5 @@
 using BTQMS.Domain.Entities;
+using BTQMS.Domain.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -216,3 +217,19 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
             b.Property(s => s.SettingValue).HasMaxLength(2000);
         }
     }
+public class NotificationLogConfiguration : IEntityTypeConfiguration<NotificationLog>
+{
+    public void Configure(EntityTypeBuilder<NotificationLog> b)
+    {
+        b.ToTable("NotificationLogs");
+        b.HasKey(l => l.LogId);
+        b.Property(l => l.Type).HasConversion<int>();
+        b.Property(l => l.Channel).HasConversion<int>();
+        b.Property(l => l.ToAddress).HasMaxLength(200);
+        b.Property(l => l.Subject).HasMaxLength(300).IsRequired();
+        b.Property(l => l.ProviderMsgId).HasMaxLength(100);
+        b.Property(l => l.ErrorMessage).HasMaxLength(1000);
+        b.HasIndex(l => l.CreatedAt);
+        b.HasIndex(l => l.RelatedTxnId);
+    }
+}

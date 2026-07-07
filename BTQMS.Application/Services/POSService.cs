@@ -33,6 +33,7 @@ public class POSService : IPOSService
     private readonly IReceiptService        _receiptPdfSvc;
     private readonly IConfiguration        _config;
     private readonly ILogger<POSService>    _logger;
+    private readonly INotificationService _notifSvc;
 
     private const int     LOYALTY_POINTS_PER_SAR = 1;
     private const int     LOYALTY_REDEEM_RATE     = 100;
@@ -40,13 +41,14 @@ public class POSService : IPOSService
 
     public POSService(IUnitOfWork uow, IReceiptNumberService receiptSvc,
         IZatcaService zatcaSvc, IReceiptService receiptPdfSvc,
-        IConfiguration config, ILogger<POSService> logger)
+        IConfiguration config, INotificationService notifSvc, ILogger<POSService> logger)
     {
         _uow           = uow;
         _receiptSvc    = receiptSvc;
         _zatcaSvc      = zatcaSvc;
         _receiptPdfSvc = receiptPdfSvc;
         _config        = config;
+        _notifSvc = notifSvc;
         _logger        = logger;
     }
 
@@ -185,9 +187,10 @@ public class POSService : IPOSService
             // Loyalty points — 1 point per SAR spent
             int pointsEarned   = 0;
             int? newBalance    = null;
+            var customer = null as Customer;
             if (txn.CustomerId.HasValue)
             {
-                var customer = await _uow.Customers.GetByIdAsync(txn.CustomerId.Value, ct);
+                customer = await _uow.Customers.GetByIdAsync(txn.CustomerId.Value, ct);
                 if (customer != null)
                 {
                     pointsEarned = (int)Math.Floor(txn.GrandTotal * LOYALTY_POINTS_PER_SAR);
@@ -221,6 +224,27 @@ public class POSService : IPOSService
             await _uow.SaveChangesAsync(ct);
             await _uow.CommitAsync();
 
+            // ── Send receipt notification (fire and forget) ────────────────
+            if (txn.CustomerId.HasValue && customer != null)
+            {
+                var email = customer.Email;
+                var phone = customer.Phone;
+                var name = customer.FullName;
+                var id = txn.TxnId;
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await _notifSvc.SendSaleReceiptAsync(
+                            id, email, phone, name, CancellationToken.None);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex,
+                            "Receipt notification failed for TxnId {TxnId} — sale still completed.", id);
+                    }
+                });
+            }
             // Calculate cash change
             var cashPaid = req.Payments
                 .Where(p => p.Method == "Cash")
@@ -462,6 +486,26 @@ public class POSService : IPOSService
 
         await _uow.SaveChangesAsync(ct);
 
+        // ── Send EOD summary to owner (fire and forget) ────────────────
+        var ownerEmail = await _uow.Settings.GetValueAsync("LowStockAlertEmail", ct);
+        if (!string.IsNullOrWhiteSpace(ownerEmail))
+        {
+            var sales = report.Summary.GrossSales;
+            var count = report.Summary.TransactionCount;
+            var date = today;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await _notifSvc.SendEODSummaryAsync(
+                        ownerEmail, sales, count, date, CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "EOD summary notification failed.");
+                }
+            });
+        }
         _logger.LogInformation(
             "Shift closed for branch {BranchId} — {Count} transactions, SAR {Total}",
             req.BranchId, report.Summary.TransactionCount, report.Summary.GrossSales);

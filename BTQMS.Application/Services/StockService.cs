@@ -19,10 +19,12 @@ public class StockService : IStockService
 {
     private readonly IUnitOfWork           _uow;
     private readonly ILogger<StockService> _logger;
+    private readonly INotificationService _notifSvc;
 
-    public StockService(IUnitOfWork uow, ILogger<StockService> logger)
+    public StockService(IUnitOfWork uow, INotificationService notifSvc, ILogger<StockService> logger)
     {
         _uow    = uow;
+        _notifSvc = notifSvc;
         _logger = logger;
     }
 
@@ -143,7 +145,31 @@ public class StockService : IStockService
             $"Qty:{qtyBefore}", $"Qty:{qtyAfter}, Reason:{req.ReasonCode}"), ct);
 
         await _uow.SaveChangesAsync(ct);
-
+        // ── Low stock alert if now at or below reorder level ──────────
+        if (stock.QtyOnHand <= variant.ReorderLevel)
+        {
+            var alertEmail = await _uow.Settings.GetValueAsync("LowStockAlertEmail", ct);
+            if (!string.IsNullOrWhiteSpace(alertEmail))
+            {
+                var variantName =
+                    $"{variant.Product?.Name} / {variant.Color} / {variant.Size?.Label ?? ""}";
+                var qty = stock.QtyOnHand;
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await _notifSvc.SendLowStockAlertAsync(
+                            alertEmail,
+                            new List<string> { $"{variantName} — {qty} remaining" },
+                            CancellationToken.None);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Low stock alert notification failed.");
+                    }
+                });
+            }
+        }
         _logger.LogInformation(
             "Stock adjustment for variant {VariantId}: {Before} → {After} ({Reason}) by {UserId}",
             req.VariantId, qtyBefore, qtyAfter, req.ReasonCode, userId);
