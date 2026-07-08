@@ -406,6 +406,7 @@ public interface INotificationProvider
 public interface IReceiptAppService
 {
     Task<ReceiptDto> GetReceiptAsync(string receiptNumber, CancellationToken ct = default);
+    Task<ReceiptDto> GetReceiptAsync(int id, CancellationToken ct = default);
     Task<byte[]> GetReceiptPdfAsync(string receiptNumber, CancellationToken ct = default);
     Task<ReceiptSendResultDto> SendReceiptAsync(SendReceiptRequest req, CancellationToken ct = default);
 }

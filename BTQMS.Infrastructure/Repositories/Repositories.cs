@@ -382,6 +382,11 @@ public class TransactionRepository : Repository<Transaction>, ITransactionReposi
             .Include(t => t.Lines).Include(t => t.Payments)
             .FirstOrDefaultAsync(t => t.ReceiptNumber == receiptNumber, ct);
 
+    public async Task<Transaction?> GetByReceiptNumberAsync(int id,
+        CancellationToken ct = default) =>
+        await _db.Transactions
+            .Include(t => t.Lines).Include(t => t.Payments)
+            .FirstOrDefaultAsync(t => t.TxnId == id, ct);
     public async Task<int> CountByDateAsync(int branchId, DateTime date,
         CancellationToken ct = default) =>
         await _db.Transactions.CountAsync(t =>

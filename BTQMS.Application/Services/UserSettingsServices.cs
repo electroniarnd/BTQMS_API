@@ -201,7 +201,7 @@ public class UserService : IUserService
     private static void SetProp(object obj, string name, object? value) =>
         obj.GetType().GetProperty(name)?.SetValue(obj, value);
 }
-
+/*
 // ── Settings Service ──────────────────────────────────────────────────────────
 public interface ISettingsService
 {
@@ -294,7 +294,7 @@ public class SettingsService : ISettingsService
     private static void SetProp(object obj, string name, object? value) =>
         obj.GetType().GetProperty(name)?.SetValue(obj, value);
 }
-
+*/
 // ── Audit Log Service ─────────────────────────────────────────────────────────
 public interface IAuditLogService
 {

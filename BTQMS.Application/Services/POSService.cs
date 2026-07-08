@@ -4,6 +4,7 @@ using BTQMS.Domain.Enums;
 using BTQMS.Domain.Exceptions;
 using BTQMS.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace BTQMS.Application.Services;
@@ -34,6 +35,7 @@ public class POSService : IPOSService
     private readonly IConfiguration        _config;
     private readonly ILogger<POSService>    _logger;
     private readonly INotificationService _notifSvc;
+    private readonly IServiceScopeFactory _scopeFactory;
 
     private const int     LOYALTY_POINTS_PER_SAR = 1;
     private const int     LOYALTY_REDEEM_RATE     = 100;
@@ -41,12 +43,13 @@ public class POSService : IPOSService
 
     public POSService(IUnitOfWork uow, IReceiptNumberService receiptSvc,
         IZatcaService zatcaSvc, IReceiptService receiptPdfSvc,
-        IConfiguration config, INotificationService notifSvc, ILogger<POSService> logger)
+        IConfiguration config, INotificationService notifSvc, IServiceScopeFactory scopeFactory, ILogger<POSService> logger)
     {
         _uow           = uow;
         _receiptSvc    = receiptSvc;
         _zatcaSvc      = zatcaSvc;
         _receiptPdfSvc = receiptPdfSvc;
+        _scopeFactory  = scopeFactory;
         _config        = config;
         _notifSvc = notifSvc;
         _logger        = logger;
@@ -233,9 +236,12 @@ public class POSService : IPOSService
                 var id = txn.TxnId;
                 _ = Task.Run(async () =>
                 {
+                    using var scope = _scopeFactory.CreateScope();
+                    var notifSvclocal = scope.ServiceProvider
+                        .GetRequiredService<INotificationService>();
                     try
                     {
-                        await _notifSvc.SendSaleReceiptAsync(
+                        await notifSvclocal.SendSaleReceiptAsync(
                             id, email, phone, name, CancellationToken.None);
                     }
                     catch (Exception ex)
@@ -497,7 +503,10 @@ public class POSService : IPOSService
             {
                 try
                 {
-                    await _notifSvc.SendEODSummaryAsync(
+                    using var scope = _scopeFactory.CreateScope();
+                    var notifSvclocal = scope.ServiceProvider.GetRequiredService<INotificationService>();
+
+                    await notifSvclocal.SendEODSummaryAsync(
                         ownerEmail, sales, count, date, CancellationToken.None);
                 }
                 catch (Exception ex)

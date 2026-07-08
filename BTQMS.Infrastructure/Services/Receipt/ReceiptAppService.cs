@@ -43,7 +43,14 @@ public class ReceiptAppService : IReceiptAppService
 
         return await BuildReceiptDto(txn, ct);
     }
+    public async Task<ReceiptDto> GetReceiptAsync(int id,
+    CancellationToken ct = default)
+    {
+        var txn = await _uow.Transactions.GetByReceiptNumberAsync(id, ct)
+            ?? throw new NotFoundException("Transaction Id", id);
 
+        return await BuildReceiptDto(txn, ct);
+    }
     // ── GENERATE PDF ──────────────────────────────────────────────────────────
     public async Task<byte[]> GetReceiptPdfAsync(string receiptNumber,
         CancellationToken ct = default)
@@ -124,17 +131,23 @@ public class ReceiptAppService : IReceiptAppService
             .Sum(p => p.Amount);
         var change = Math.Max(0, cashTendered - withLines.GrandTotal);
 
-        var sellerName = _config["BTQMS:BoutiqueName"]   ?? "BTQMS Boutique";
-        var sellerNameAr = _config["BTQMS:BoutiqueNameAr"] ?? "بوتيك";
-        var vatRegNo   = _config["BTQMS:VATRegistrationNumber"] ?? "";
+        //var sellerName = _config["BTQMS:BoutiqueName"]   ?? "BTQMS Boutique";
+        //var sellerNameAr = _config["BTQMS:BoutiqueNameAr"] ?? "بوتيك";
+        //var vatRegNo   = _config["BTQMS:VATRegistrationNumber"] ?? "";
+
+        var sellerName = await _uow.Settings.GetValueAsync("BoutiqueName", ct) ?? "BTQMS Boutique";
+        var sellerNameAr = await _uow.Settings.GetValueAsync("BoutiqueNameAr", ct) ?? "بوتيك";
+        var vatRegNo = await _uow.Settings.GetValueAsync("VATRegistrationNumber", ct) ?? "";
 
         var qrCode = _zatcaSvc.GenerateQrCode(
             sellerName, vatRegNo,
             withLines.CompletedAt ?? withLines.CreatedAt,
             withLines.GrandTotal, withLines.VATAmount);
 
-        var returnDays = _config["BTQMS:ReturnPolicyDays"] ?? "7";
-
+        //var returnDays = _config["BTQMS:ReturnPolicyDays"] ?? "7";
+        var returnDays = await _uow.Settings.GetValueAsync("ReturnPolicyDays", ct) ?? "7";
+        var footerEn = await _uow.Settings.GetValueAsync("ReceiptFooterEn", ct);
+        var footerAr = await _uow.Settings.GetValueAsync("ReceiptFooterAr", ct);
         return new ReceiptDto(
             withLines.TxnId, withLines.ReceiptNumber,
             sellerName, sellerNameAr, vatRegNo,
@@ -143,8 +156,10 @@ public class ReceiptAppService : IReceiptAppService
             lineDtos, paymentDtos,
             withLines.SubTotal, withLines.DiscountTotal, withLines.VATAmount, withLines.GrandTotal,
             cashTendered, change, qrCode, null,
-            $"Exchange or store credit within {returnDays} days with receipt. No cash refunds on sale items.",
-            $"استبدال أو رصيد المتجر خلال {returnDays} أيام مع الإيصال. لا استرداد نقدي على السلع المخفضة.",
+          //  $"Exchange or store credit within {returnDays} days with receipt. No cash refunds on sale items.",
+          //  $"استبدال أو رصيد المتجر خلال {returnDays} أيام مع الإيصال. لا استرداد نقدي على السلع المخفضة.",
+          footerEn ?? $"Exchange or store credit within {returnDays} days with receipt.",
+          footerAr ?? $"استبدال أو رصيد المتجر خلال {returnDays} أيام مع الإيصال.",
             withLines.IsOffline,
             withLines.Status == BTQMS.Domain.Enums.TransactionStatus.Returned);
     }

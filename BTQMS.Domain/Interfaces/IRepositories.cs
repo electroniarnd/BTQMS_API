@@ -91,6 +91,7 @@ public interface ITransactionRepository : IRepository<Transaction>
 {
     Task<Transaction?> GetWithLinesAsync(int txnId, CancellationToken ct = default);
     Task<Transaction?> GetByReceiptNumberAsync(string receiptNumber, CancellationToken ct = default);
+    Task<Transaction?> GetByReceiptNumberAsync(int id, CancellationToken ct = default);
     Task<int> CountByDateAsync(int branchId, DateTime date, CancellationToken ct = default);
     Task<IEnumerable<Transaction>> GetByDateRangeAsync(int branchId, DateTime from, DateTime to, CancellationToken ct = default);
 }

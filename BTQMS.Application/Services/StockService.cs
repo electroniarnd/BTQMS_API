@@ -2,6 +2,7 @@ using BTQMS.Application.DTOs;
 using BTQMS.Domain.Entities;
 using BTQMS.Domain.Exceptions;
 using BTQMS.Domain.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace BTQMS.Application.Services;
@@ -20,12 +21,14 @@ public class StockService : IStockService
     private readonly IUnitOfWork           _uow;
     private readonly ILogger<StockService> _logger;
     private readonly INotificationService _notifSvc;
+    private readonly IServiceScopeFactory _scopeFactory;
 
-    public StockService(IUnitOfWork uow, INotificationService notifSvc, ILogger<StockService> logger)
+    public StockService(IUnitOfWork uow, INotificationService notifSvc, IServiceScopeFactory scopeFactory, ILogger<StockService> logger)
     {
         _uow    = uow;
         _notifSvc = notifSvc;
         _logger = logger;
+        _scopeFactory = scopeFactory;
     }
 
     // ── DASHBOARD ─────────────────────────────────────────────────────────────
@@ -158,7 +161,10 @@ public class StockService : IStockService
                 {
                     try
                     {
-                        await _notifSvc.SendLowStockAlertAsync(
+                        using var scope = _scopeFactory.CreateScope();
+                        var notifSvclocal  = scope.ServiceProvider.GetRequiredService<INotificationService>();
+
+                        await notifSvclocal.SendLowStockAlertAsync(
                             alertEmail,
                             new List<string> { $"{variantName} — {qty} remaining" },
                             CancellationToken.None);

@@ -5,6 +5,15 @@ using Microsoft.Extensions.Logging;
 
 namespace BTQMS.Application.Services;
 
+
+// ── Settings Service ──────────────────────────────────────────────────────────
+public interface ISettingsService
+{
+    Task<SystemSettingsDto> GetAsync(CancellationToken ct = default);
+    Task<SystemSettingsDto> UpdateAsync(UpdateSystemSettingsRequest req, int userId, CancellationToken ct = default);
+    Task<List<BranchDto>> GetBranchesAsync(CancellationToken ct = default);
+    Task<BranchDto> CreateBranchAsync(CreateBranchRequest req, int userId, CancellationToken ct = default);
+}
 // ── Updated Settings Service ──────────────────────────────────────────────────
 // Reads from and writes to dbo.SystemSettings table instead of appsettings.json
 public class SettingsServiceV2 : ISettingsService

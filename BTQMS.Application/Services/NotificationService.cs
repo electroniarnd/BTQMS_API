@@ -134,10 +134,8 @@ public class NotificationService : INotificationService
         // Get receipt data
         try
         {
-//            string s1 = $"TXN-{txnId}";
-            string s1 = $"REC-20260706-0003";
 
-            var receipt    = await _receiptSvc.GetReceiptAsync(s1, ct);
+            var receipt    = await _receiptSvc.GetReceiptAsync(txnId, ct);
             receiptNumber  = receipt.ReceiptNumber;
             grandTotal     = receipt.GrandTotal;
 
