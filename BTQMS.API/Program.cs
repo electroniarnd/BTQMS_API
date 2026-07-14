@@ -262,6 +262,10 @@ try
     var app = builder.Build();
 
 
+    // Serve default static files from wwwroot (e.g. wwwroot/index.html)
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+
     // Serve variant images from local/network drive
     var imagesPath = builder.Configuration["LocalStorage:ImagesPath"]!;
     if (!Directory.Exists(imagesPath))
